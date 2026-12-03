@@ -1,7 +1,7 @@
 {
     "name_gs": "dynamic/config_presets/android_quality",
     "config": {
-        "rendering.fps": 120,
+        "rendering.fps": 60,
         "rendering.enable_vsync": true,
         "rendering.upscaling_factor": 1,
         "rendering.supersampling_factor": 1,

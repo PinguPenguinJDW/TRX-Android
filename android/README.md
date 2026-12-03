@@ -66,7 +66,7 @@ In the selector, press Triangle or Y to toggle the title music. The touchscreen 
 
 ## Graphics
 
-Each game applies the Android enhanced graphics preset on first launch to settings that still have their default values. It requests full internal resolution, 4× MSAA, up to 16× anisotropic filtering, 30% surface relief and a 120 FPS target with VSync. The display and GPU determine the resulting refresh rate and frame rate. Game logic advances at 30 ticks per second. The profile also enables TRX's lighting, water effects, reflections and sprite shadows.
+Each game applies the Android enhanced graphics preset on first launch to settings that still have their default values. It targets 60 FPS with VSync and renders at the phone's selected display resolution (2142 × 960 in landscape on the test Pixel 9 Pro). It uses 4× MSAA, up to 16× anisotropic filtering and 30% surface relief. Game logic advances at 30 ticks per second. The profile also enables TRX's lighting, water effects, reflections and sprite shadows.
 
 Use the in-game graphics settings to change frame rate, multisampling, filtering or surface relief. A relief setting of 0% restores the original flat shading on textured surfaces. The Android preset is available in the presets menu to reapply later.
 
