@@ -52,6 +52,12 @@ enum TrxGame {
         return findFile(levels(storage), "title." + extension) != null;
     }
 
+    boolean hasSupport(File storage) {
+        File game = directory(storage);
+        return new File(game, "injections/font.bin").isFile()
+                && new File(game, "images/" + titleImage).isFile();
+    }
+
     File artwork(File storage) {
         File launcherArt = new File(storage, "launcher/" + id + ".jpg");
         return launcherArt.isFile() ? launcherArt : new File(directory(storage), "images/" + titleImage);

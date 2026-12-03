@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Build and sign the TRX debug APK for arm64 Android."""
+"""Build and sign TRX APKs for arm64 Android."""
 
 import argparse
 import hashlib
+import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlsplit
 from urllib.request import urlopen
+from xml.etree import ElementTree
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 
@@ -28,6 +31,15 @@ GAME_PACKS = {
 }
 MIN_SDK = "24"
 TARGET_SDK = "34"
+TESTER_PACKAGE = "io.github.pingupenguinjdw.trx"
+TESTER_LABEL = "TRX Android"
+TESTER_STORE_PASSWORD = "TRX_TESTER_STORE_PASSWORD"
+TESTER_KEY_PASSWORD = "TRX_TESTER_KEY_PASSWORD"
+TESTER_ASSET_EXTENSIONS = {".csv", ".glsl", ".json5", ".lua"}
+ANDROID_XML = "http://schemas.android.com/apk/res/android"
+TESTER_LIBS = {f"lib{name}.so" for name in (
+    "main", "SDL2", "avfilter", "avformat", "avcodec", "swscale", "swresample", "avutil",
+)}
 
 
 def parse_args():
@@ -42,9 +54,38 @@ def parse_args():
         "--jni-libs", type=Path,
         help="package prebuilt libraries from this directory and skip the native build",
     )
-    parser.add_argument("--output", type=Path, default=BUILD / "TRX-Android-debug.apk")
-    parser.add_argument("--keystore", type=Path, default=Path.home() / ".android/debug.keystore")
-    return parser.parse_args()
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--keystore", type=Path)
+    parser.add_argument("--tester", action="store_true", help="build a nondebuggable public tester APK")
+    parser.add_argument("--version-code", type=int)
+    parser.add_argument("--source-url", help="HTTPS download for this build's corresponding source")
+    parser.add_argument("--notices-file", type=Path, help="UTF-8 notices for the staged libraries")
+    parser.add_argument("--key-alias")
+    args = parser.parse_args()
+    if args.tester:
+        if not all([args.jni_libs, args.version_code, args.source_url, args.notices_file,
+                    args.keystore, args.key_alias]):
+            parser.error("--tester requires --jni-libs, --version-code, --source-url, "
+                         "--notices-file, --keystore and --key-alias")
+        if not 1 <= args.version_code < 2**31:
+            parser.error("--version-code must be a positive Android integer")
+        source_url = urlsplit(args.source_url)
+        if source_url.scheme != "https" or not source_url.netloc:
+            parser.error("--source-url must be an HTTPS download URL")
+        if not args.keystore.is_file() or args.keystore.resolve().is_relative_to(ROOT):
+            parser.error("--tester requires an existing private keystore outside the checkout")
+        if args.keystore.resolve() == (Path.home() / ".android/debug.keystore").resolve():
+            parser.error("--tester requires a separate signing key")
+        if not args.notices_file.is_file() or not args.notices_file.read_text(encoding="utf-8").strip():
+            parser.error("--notices-file must contain the third-party notices")
+        if not os.environ.get(TESTER_STORE_PASSWORD):
+            parser.error(f"set {TESTER_STORE_PASSWORD} for the signing process")
+    else:
+        args.version_code = args.version_code or 1
+        args.keystore = args.keystore or Path.home() / ".android/debug.keystore"
+    if args.output is None:
+        args.output = BUILD / ("TRX-Android-tester.apk" if args.tester else "TRX-Android-debug.apk")
+    return args
 
 
 def run(*args):
@@ -79,14 +120,17 @@ def get_game_archive(workspace, game, expected_hash):
     return cache
 
 
-def create_asset_bundle(workspace):
-    bundle = workspace / "trx-assets.zip"
+def tracked_assets():
     scopes = ["cfg", "modules", "scripts", *(f"games/{game}" for game in GAME_PACKS)]
     files = subprocess.check_output(
         ["git", "-C", ROOT, "ls-files", "-z", "--", *[(SHIP / scope).as_posix() for scope in scopes]]
     )
     tracked = [Path(name) for name in files.decode("utf-8").split("\0") if name]
-    assets = {source.relative_to(SHIP).as_posix(): (ROOT / source).read_bytes() for source in tracked}
+    return {source.relative_to(SHIP).as_posix(): (ROOT / source).read_bytes() for source in tracked}
+
+
+def supplementary_assets(workspace, installed=()):
+    assets = {}
     for game, expected_hash in GAME_PACKS.items():
         image_dir = PurePosixPath("games", game, "images")
         image_dirs = [image_dir, image_dir / "og"] if game == "tr4" else [image_dir]
@@ -95,13 +139,26 @@ def create_asset_bundle(workspace):
                 path = PurePosixPath(name)
                 is_picture = path.parent in image_dirs and path.suffix == ".webp"
                 is_tr2_bonus_track = game == "tr2" and name == "games/tr2/music/57.mp3"
-                if name not in assets and (is_picture or is_tr2_bonus_track):
+                if name not in installed and (is_picture or is_tr2_bonus_track):
                     assets[name] = pack.read(name)
+    return assets
+
+
+def create_asset_bundle(workspace, tester):
+    bundle = workspace / "trx-assets.zip"
+    assets = tracked_assets()
+    if tester:
+        assets = {name: content for name, content in assets.items()
+                  if PurePosixPath(name).suffix in TESTER_ASSET_EXTENSIONS}
+    else:
+        assets.update(supplementary_assets(workspace, assets))
 
     overlay = ANDROID / "assets"
     for source in sorted(overlay.rglob("*")):
         if source.is_file():
             name = source.relative_to(overlay).as_posix()
+            if tester and source.suffix not in TESTER_ASSET_EXTENSIONS:
+                continue
             if name in assets:
                 raise ValueError(f"Android asset would shadow upstream: {name}")
             assets[name] = source.read_bytes()
@@ -128,27 +185,61 @@ def compile_dex(workspace, sdl_java, build_tools, android_jar):
     return workspace / "classes.dex"
 
 
-def sign_apk(build_tools, unsigned, output, keystore):
-    if not keystore.is_file():
-        keystore.parent.mkdir(parents=True, exist_ok=True)
+def sign_apk(build_tools, unsigned, args):
+    if not args.tester and not args.keystore.is_file():
+        args.keystore.parent.mkdir(parents=True, exist_ok=True)
         run(
-            "keytool", "-genkeypair", "-keystore", keystore,
+            "keytool", "-genkeypair", "-keystore", args.keystore,
             "-storepass", "android", "-keypass", "android", "-alias", "androiddebugkey",
             "-dname", "CN=Android Debug,O=Android,C=US", "-keyalg", "RSA", "-keysize", "2048",
             "-validity", "10950",
         )
     signer = build_tools / "lib/apksigner.jar"
     signed = unsigned.with_name("signed.apk")
+    store_pass = f"env:{TESTER_STORE_PASSWORD}" if args.tester else "pass:android"
+    key_pass = store_pass
+    if args.tester and TESTER_KEY_PASSWORD in os.environ:
+        key_pass = f"env:{TESTER_KEY_PASSWORD}"
     run(
-        "java", "-jar", signer, "sign", "--ks", keystore, "--ks-key-alias", "androiddebugkey",
-        "--ks-pass", "pass:android", "--key-pass", "pass:android", "--out", signed, unsigned,
+        "java", "-jar", signer, "sign", "--ks", args.keystore,
+        "--ks-key-alias", args.key_alias if args.tester else "androiddebugkey",
+        "--ks-pass", store_pass, "--key-pass", key_pass, "--out", signed, unsigned,
     )
     run("java", "-jar", signer, "verify", "--verbose", signed)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="signed-", dir=output.parent) as directory:
-        staged = Path(directory) / output.name
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="signed-", dir=args.output.parent) as directory:
+        staged = Path(directory) / args.output.name
         shutil.copyfile(signed, staged)
-        staged.replace(output)
+        staged.replace(args.output)
+
+
+def tester_manifest(workspace, source):
+    ElementTree.register_namespace("android", ANDROID_XML)
+    tree = ElementTree.parse(source)
+    tree.getroot().set("package", TESTER_PACKAGE)
+    application = tree.find("application")
+    application.set(f"{{{ANDROID_XML}}}label", TESTER_LABEL)
+    application.set(f"{{{ANDROID_XML}}}debuggable", "false")
+    application.set(f"{{{ANDROID_XML}}}icon", "@android:drawable/ic_menu_compass")
+    destination = workspace / "AndroidManifest.xml"
+    tree.write(destination, encoding="utf-8", xml_declaration=True)
+    return destination
+
+
+def verify_tester_libraries(libraries):
+    if set(library.name for library in libraries) != TESTER_LIBS:
+        raise SystemExit("The isolated tester stage must contain the eight TRX libraries.")
+    avutil = next(library for library in libraries if library.name == "libavutil.so")
+    required = (b"--disable-autodetect", b"--enable-gpl", b"--disable-nonfree", b"--enable-version3")
+    configuration = avutil.read_bytes()
+    if not all(flag in configuration for flag in required):
+        raise SystemExit("The tester APK requires the minimal source-built FFmpeg stage.")
+    receipt = avutil.parents[2] / "ffmpeg-build.json"
+    require_files(receipt)
+    provenance = json.loads(receipt.read_text(encoding="utf-8"))
+    hashes = {library.name: file_sha256(library) for library in libraries}
+    if provenance.get("libraries") != hashes:
+        raise SystemExit("The tester library hashes do not match the public native build receipt.")
 
 
 def build_apk(args, workspace, build_tools, android_jar, native_libraries, version):
@@ -156,29 +247,38 @@ def build_apk(args, workspace, build_tools, android_jar, native_libraries, versi
     aapt2 = build_tools / f"aapt2{suffix}"
     zipalign = build_tools / f"zipalign{suffix}"
     dex = compile_dex(workspace, args.sdl_java, build_tools, android_jar)
-    assets, manifest = create_asset_bundle(workspace)
-
-    icon = workspace / "drawable" / "trx_icon.png"
-    icon.parent.mkdir()
-    shutil.copyfile(ROOT / "data/trx/icon.png", icon)
-    run(aapt2, "compile", "-o", workspace, icon)
+    assets, manifest = create_asset_bundle(workspace, args.tester)
+    android_manifest = ANDROID / "AndroidManifest.xml"
+    resources = []
+    if args.tester:
+        android_manifest = tester_manifest(workspace, android_manifest)
+    else:
+        icon = workspace / "drawable" / "trx_icon.png"
+        icon.parent.mkdir()
+        shutil.copyfile(ROOT / "data/trx/icon.png", icon)
+        run(aapt2, "compile", "-o", workspace, icon)
+        resources.append(workspace / "drawable_trx_icon.png.flat")
     raw_apk = workspace / "unaligned.apk"
     run(
         aapt2, "link", "-o", raw_apk, "-I", android_jar,
-        "--manifest", ANDROID / "AndroidManifest.xml", "--min-sdk-version", MIN_SDK,
-        "--target-sdk-version", TARGET_SDK, "--version-code", "1", "--version-name", version,
-        workspace / "drawable_trx_icon.png.flat",
+        "--manifest", android_manifest, "--min-sdk-version", MIN_SDK,
+        "--target-sdk-version", TARGET_SDK, "--version-code", str(args.version_code),
+        "--version-name", version, *resources,
     )
     with ZipFile(raw_apk, "a", compression=ZIP_DEFLATED) as apk:
         apk.write(dex, "classes.dex")
         apk.write(assets, "assets/trx-assets.zip", compress_type=ZIP_STORED)
         apk.write(manifest, "assets/trx-assets.manifest")
+        if args.tester:
+            notices = args.notices_file.read_text(encoding="utf-8").strip()
+            apk.writestr("assets/trx-tester-notices.txt", f"Corresponding source\n"
+                         f"{args.source_url}\n\n{notices}\n")
         for library in native_libraries:
             apk.write(library, f"lib/arm64-v8a/{library.name}", compress_type=ZIP_STORED)
     aligned = workspace / "aligned.apk"
     run(zipalign, "-P", "16", "-f", "4", raw_apk, aligned)
     run(zipalign, "-c", "-P", "16", "4", aligned)
-    sign_apk(build_tools, aligned, args.output, args.keystore)
+    sign_apk(build_tools, aligned, args)
 
 
 def main():
@@ -206,9 +306,12 @@ def main():
         abi_dir / "libSDL2.so", abi_dir / "libmain.so",
     )
 
+    libraries = sorted(abi_dir.glob("*.so"))
+    if args.tester:
+        verify_tester_libraries(libraries)
     BUILD.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="apk-", dir=BUILD) as temp:
-        build_apk(args, Path(temp), build_tools, android_jar, sorted(abi_dir.glob("*.so")), version)
+        build_apk(args, Path(temp), build_tools, android_jar, libraries, version)
     print(f"Created {args.output.resolve()}")
 
 

@@ -2,9 +2,9 @@
 
 Play the classic PC versions of Tomb Raider I, II, III and IV on an ARM64 Android phone. This unofficial fork brings the Lost Artefacts TRX engine to Android with a controller-friendly game selector. Pick an adventure to open its own title screen, inventory and save menu. Tomb Raider IV: The Last Revelation is experimental.
 
-**Get started** · [Build the Android preview and copy your game files](android/README.md) · [Android source preview](https://github.com/PinguPenguinJDW/TRX-Android/releases/tag/android-preview-1)
+**Get started** · [Install the preview and add your game files](android/README.md#install-the-downloadable-preview) · [Download the Android preview](https://github.com/PinguPenguinJDW/TRX-Android/releases/tag/android-preview-1)
 
-Bring the original PC data for each game you want to play. The guide walks through building an APK on Windows, installing it over USB, and copying the levels, sound and movies from your own installation. The phone needs Android 7.0 or later and OpenGL ES 3.2.
+Bring the original PC data for each game you want to play. The guide walks through installing the signed APK and copying the levels, sound and movies from your own installation. It also covers building from source. The phone needs Android 7.0 or later and OpenGL ES 3.2.
 
 ![Android game selector with Tomb Raider IV selected](android/screenshots/game-selector.png)
 
@@ -25,7 +25,7 @@ Bring the original PC data for each game you want to play. The guide walks throu
 
 - **TR1–III.** Device checks covered the three native title menus and loading saved positions in St. Francis’ Folly, The Great Wall and Jungle. In Caves, the controller check exercised movement, jump, inventory, pause, the FPS counter and screenshots.
 - **TR4.** New Game reached Angkor Wat. Movement, jumping, saving and loading after an app restart were exercised. The engine’s level-complete command advanced to Race for the Iris. Full campaign progression remains unverified.
-- **Performance.** With 120 FPS selected on the Pixel, two short Caves samples averaged 116 and 120 presented frames per second at 2142 × 960. Sustained performance, other levels and other phones can differ.
+- **Performance.** The default targets 60 FPS, and a short Angkor Wat sample measured 60 FPS. With 120 FPS selected on the Pixel, two short Caves samples averaged 116 and 120 presented frames per second at 2142 × 960. Sustained performance, other levels and other phones can differ.
 
 The device controller checks used Android virtual gamepad events. Reports from other phones and physical controllers are welcome. Include the phone, Android version, game, level, graphics settings and reproduction steps in an [Android fork issue](https://github.com/PinguPenguinJDW/TRX-Android/issues).
 

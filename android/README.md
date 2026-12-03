@@ -1,6 +1,34 @@
 # TRX on Android
 
-This source preview runs Tomb Raider I–IV on an ARM64 Android device with OpenGL ES 3.2 and Android 7.0 (API 24) or newer. To try it from scratch, build the APK, open the launcher once, then copy the original PC data for a game you own. You can start with a single game. [Android preview release](https://github.com/PinguPenguinJDW/TRX-Android/releases/tag/android-preview-1)
+The preview runs Tomb Raider I–III and the experimental TR4 engine through one selector. You need an ARM64 Android phone or tablet with OpenGL ES 3.2 and Android 7.0 or newer. A single game is enough to start.
+
+## Install the downloadable preview
+
+1. On your Windows computer, download **TRX-Android-preview-1.apk** from the [Android preview release](https://github.com/PinguPenguinJDW/TRX-Android/releases/tag/android-preview-1) to your Downloads folder. Install [Git](https://git-scm.com/downloads), [Python 3.12 or newer](https://www.python.org/downloads/) and [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools).
+2. On your phone, enable **USB debugging** in Developer options. Connect by USB, unlock the phone, and accept its debugging prompt.
+3. In PowerShell, set `$adb` to the path where you extracted `adb.exe`. Run the following commands. Check that `adb devices` lists your phone as `device`. If several devices appear, set `$env:ANDROID_SERIAL` to the intended serial.
+
+```powershell
+$adb = "C:\Android\platform-tools\adb.exe"
+& $adb devices
+& $adb install -r "$env:USERPROFILE\Downloads\TRX-Android-preview-1.apk"
+& $adb shell am start -W -n io.github.pingupenguinjdw.trx/dev.lostartefacts.trx.LauncherActivity
+
+git clone --depth 1 --branch android-preview-1 https://github.com/PinguPenguinJDW/TRX-Android.git
+cd TRX-Android
+python android/prepare_tester_assets.py --adb $adb
+```
+
+4. Point the game-data helper at an extracted classic PC installation that you own. Choose `tr1`, `tr2`, `tr3` or `tr4`. For example, the following command expects a `DATA` folder under `D:\Games\Tomb Raider IV`. You can also point it at a desktop TRX installation's `games/tr4` folder.
+
+```powershell
+python android/install_game_data.py tr4 "D:\Games\Tomb Raider IV" --adb $adb
+& $adb shell am start -S -n io.github.pingupenguinjdw.trx/dev.lostartefacts.trx.LauncherActivity
+```
+
+5. Pair your controller in Android settings or connect it by USB. Highlight the game marked **Ready to Play**, confirm with **Cross / A**, then select **New Game**. Repeat step 4 for each additional game. Both helpers fill missing files. Saves live in the app's `files/saves/` directory.
+
+The support helper fetches pinned Lost Artefacts packs on your computer and prepares the engine's level fixes, title pictures and extra TR2 track. The game-data helper copies levels, sound and movies from your own installation. Use `adb install -r` for subsequent preview upgrades to preserve your saves.
 
 ## Build on Windows
 
@@ -40,27 +68,11 @@ $files = "/sdcard/Android/data/$package/files"
 & $adb shell am start -n "$package/dev.lostartefacts.trx.LauncherActivity"
 ```
 
-### Tester APK setup
-
-If the release lists a tester APK, use its matching source and support helper. This build uses the package ID `io.github.pingupenguinjdw.trx` and has its own data directory. Its game support files are prepared on your computer. The personal build above already packages those files.
-
-After setting `$adb` as above, run these commands from the matching checkout. Set `$apk` to the tester APK you downloaded. Open the selector once before pushing the support files.
-
-```powershell
-$apk = "D:\Downloads\TRX-tester.apk"
-$package = "io.github.pingupenguinjdw.trx"
-$files = "/sdcard/Android/data/$package/files"
-& $adb install -r $apk
-& $adb shell am start -n "$package/dev.lostartefacts.trx.LauncherActivity"
-python android/prepare_tester_assets.py
-& $adb push "build/android/tester-support/." "$files/"
-```
-
-Then use the same retail data instructions below. The package ID in `$package` determines which installation receives the files. [Preview release](https://github.com/PinguPenguinJDW/TRX-Android/releases/tag/android-preview-1)
+For this locally signed build, run the retail helper with `--personal` to target its data directory, for example `python android/install_game_data.py tr1 "D:\Games\Tomb Raider" --adb $adb --personal`. The public preview and personal debug builds have distinct package IDs and signing keys. Each has a single collection selector.
 
 ## Copy original PC game data
 
-The table shows paths **relative to `$files`**. For the personal build this is `/sdcard/Android/data/dev.lostartefacts.trx.debug/files/`. For the tester build it is `/sdcard/Android/data/io.github.pingupenguinjdw.trx/files/`. Begin with an installed or extracted classic PC copy. If your Steam, GOG or disc release contains a disc image, extract it first. [Upstream disc extraction guide](../docs/trx/INSTALLING.md#extracting-gog--steam-disk-images)
+The table shows paths relative to the app’s external files directory. For the personal build this is `/sdcard/Android/data/dev.lostartefacts.trx.debug/files/`. For the tester build it is `/sdcard/Android/data/io.github.pingupenguinjdw.trx/files/`. Begin with an installed or extracted classic PC copy. If your Steam, GOG or disc release contains a disc image, extract it first. [Upstream disc extraction guide](../docs/trx/INSTALLING.md#extracting-gog--steam-disk-images)
 
 | Game | Files in your PC copy | Destination on the phone |
 | --- | --- | --- |
@@ -75,50 +87,7 @@ The table shows paths **relative to `$files`**. For the personal build this is `
 
 Copy the full level set, including gym and cutscene files in the listed directories. The selector uses the title file to show **Ready to Play**. The engine checks the levels named in that game's gameflow when it starts. TR1 music uses names such as `track57.ogg`. TR2 also supports the upstream installer's [music pack](https://lostartefacts.dev/aux/trx/tr2-music.zip).
 
-**PowerShell example.** Use the same PowerShell window as the install step. Set `$pc` to the extracted directory containing the game's `DATA` folder and choose `tr1`, `tr2`, `tr3` or `tr4`. The example copies files with lowercase names for Android. It skips optional folders or file types that your edition lacks.
-
-```powershell
-$game = "tr4"
-$pc = "D:\Games\Tomb Raider IV"
-$target = "$files/games/$game"
-
-function Send-GameFiles($source, $pattern, $destination) {
-    $folder = Join-Path $pc $source
-    if (!(Test-Path -LiteralPath $folder -PathType Container)) { return }
-    foreach ($file in Get-ChildItem -LiteralPath $folder -File -Filter $pattern) {
-        & $adb shell mkdir -p $destination
-        if ($LASTEXITCODE) { throw "Could not create $destination" }
-        $name = $file.Name.ToLowerInvariant()
-        & $adb push $file.FullName "$destination/$name"
-        if ($LASTEXITCODE) { throw "Could not copy $($file.FullName)" }
-    }
-}
-
-$levelFiles = @{ tr1 = "*.phd"; tr2 = "*.tr2"; tr3 = "*.tr2"; tr4 = "*.tr4" }
-if (!$levelFiles.ContainsKey($game)) { throw "Choose tr1, tr2, tr3 or tr4" }
-if (!(Get-ChildItem -LiteralPath (Join-Path $pc "DATA") -File -Filter $levelFiles[$game] -ErrorAction Stop)) {
-    throw "Expected $($levelFiles[$game]) levels under $pc\DATA"
-}
-Send-GameFiles "DATA" $levelFiles[$game] "$target/levels"
-foreach ($ext in "*.rpl", "*.bik", "*.avi", "*.mp4") { Send-GameFiles "FMV" $ext "$target/fmv" }
-if ($game -in "tr1", "tr2") {
-    foreach ($ext in "*.ogg", "*.mp3", "*.flac", "*.wav") { Send-GameFiles "music" $ext "$target/music" }
-}
-if ($game -in "tr2", "tr3") { Send-GameFiles "DATA" "MAIN.SFX" $target }
-if ($game -eq "tr3") {
-    Send-GameFiles "CUTS" "*.tr2" "$target/cuts"
-    Send-GameFiles "AUDIO" "cdaudio.wad" "$target/audio"
-}
-if ($game -eq "tr4") {
-    Send-GameFiles "DATA" "CUTSEQ.PAK" "$target/levels"
-    Send-GameFiles "AUDIO" "*.wav" "$target/audio"
-}
-
-& $adb shell ls "$target/levels"
-& $adb shell am start -S -n "$package/dev.lostartefacts.trx.LauncherActivity"
-```
-
-For example, the TR4 listing should include `title.tr4`, `angkor1.tr4` and `cutseq.pak`. Choose **Tomb Raider IV → Play Game → New Game** to start Angkor Wat. If a game fails to start, run `& $adb logcat -d -s TRX:V` and check the reported file name against the table.
+For manual troubleshooting, list the files in your selected game's `levels/` directory. TR4 should include `title.tr4`, `angkor1.tr4` and `cutseq.pak`. If the engine reports a missing file, use `& $adb logcat -d -s TRX:V` and compare the name to the table.
 
 ### Existing OpenLara collection on the same phone
 
@@ -191,6 +160,29 @@ python android/import_openlara_saves.py --game 1 --source build/android/import-s
 ```
 
 Copy each converted `trN/save_trN_XX.dat` into an empty slot under the Android app's `files/saves/trN/`. File suffixes start at zero, so `save_tr1_14.dat` appears as slot 15. Open the chosen game's passport and select **Load Game**. The checkpoint conversion carries Lara's room, position, facing, health and supported inventory. Internal enemy decisions, camera and audio state can differ between engines. Subsequent saves made through TRX's passport are ordinary TRX saves.
+
+## Rebuild the public APK
+
+The Android preview uses FFmpeg 8.1.2 compiled from source as six shared libraries. Its GPLv3 configuration includes the Escape ADPCM decoder used by the original TR3 movies. The release provides the fork source, dependency source archives, copyright notices, FFmpeg configuration and library hashes alongside the signed APK. [Release files](https://github.com/PinguPenguinJDW/TRX-Android/releases/tag/android-preview-1)
+
+From a Linux shell or WSL on x86-64, install Bash, GNU Make, curl, xz, a host C compiler and the **Linux** Android NDK 27.0.12077973. In the fork checkout, point `ANDROID_NDK_HOME` to the extracted Linux NDK, then run:
+
+```sh
+bash android/build_ffmpeg.sh
+```
+
+From the same checkout in Windows PowerShell with the Windows SDK and NDK configured as above, run:
+
+```powershell
+python tools/build_android_native.py --public-ffmpeg build/android/public-native/ffmpeg
+python android/preview_sources.py --notices build/android/NOTICES.txt --sources build/android/TRX-Android-preview-1-sources.zip
+```
+
+To sign your own public build, use your own keystore outside the checkout. Set `TRX_TESTER_STORE_PASSWORD` and, for a different key password, `TRX_TESTER_KEY_PASSWORD` in the signing process environment. Supply the key alias and the HTTPS download URL for the exact source bundle you will distribute with your build. Increment the version code for updates.
+
+```powershell
+python android/build_apk.py --tester --version-code 1 --jni-libs build/android/public-native/jniLibs --notices-file build/android/NOTICES.txt --source-url $sourceUrl --keystore $keystore --key-alias $alias --output build/android/TRX-Android-preview-1.apk
+```
 
 ## Take an upstream update
 

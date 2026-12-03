@@ -10,6 +10,7 @@ import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.system.ErrnoException;
+import android.text.util.Linkify;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.InputDevice;
@@ -20,9 +21,13 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 
 public final class LauncherActivity extends Activity {
     private static final TrxGame[] GAMES = TrxGame.values();
@@ -45,6 +50,7 @@ public final class LauncherActivity extends Activity {
     private boolean resumed;
     private boolean openingGame;
     private boolean musicEnabled;
+    private String testerNotices;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -58,6 +64,7 @@ public final class LauncherActivity extends Activity {
         musicEnabled = preferences.getBoolean("music", true);
         player = new LauncherMusic(this);
         style = new TrxMenuStyle(this);
+        testerNotices = readTesterNotices();
         buildContent();
         updateSelection();
         new Thread(this::prepareData, "TRX asset setup").start();
@@ -144,7 +151,12 @@ public final class LauncherActivity extends Activity {
         LinearLayout footer = new LinearLayout(this);
         footer.addView(style.label("D-pad / Stick - Select", 13), new LinearLayout.LayoutParams(0, style.dp(32), 1));
         footer.addView(style.label("\020 Confirm", 13), new LinearLayout.LayoutParams(0, style.dp(32), 1));
-        footer.addView(style.label("TRX", 12), new LinearLayout.LayoutParams(0, style.dp(32), 1));
+        TrxMenuStyle.Label about = style.label("TRX", 12);
+        if (testerNotices != null) {
+            about.setText("Licenses / Square");
+            about.setOnClickListener(view -> showTesterNotices());
+        }
+        footer.addView(about, new LinearLayout.LayoutParams(0, style.dp(32), 1));
         root.addView(footer, row(style.dp(32)));
         root.addView(style.label("L1 + R1 + Options / Start - Game Selector", 12), row(style.dp(23)));
         setContentView(root);
@@ -166,8 +178,10 @@ public final class LauncherActivity extends Activity {
         TrxGame game = GAMES[selected];
         gameTitle.setText(game.title);
         year.setText(game.year);
-        boolean installed = game.hasTitle(storage);
-        availability.setText(assetsReady ? (installed ? "Ready to Play" : "Game Files Needed") : "Preparing Games");
+        boolean supportReady = testerNotices == null || game.hasSupport(storage);
+        boolean installed = supportReady && game.hasTitle(storage);
+        availability.setText(!assetsReady ? "Preparing Games"
+                : !supportReady ? "Support Files Needed" : installed ? "Ready to Play" : "Game Files Needed");
         play.setText(installed ? "Play Game" : "Game Information");
         play.setEnabled(assetsReady);
 
@@ -185,8 +199,13 @@ public final class LauncherActivity extends Activity {
             return;
         }
         TrxGame game = GAMES[selected];
-        if (!game.hasTitle(storage)) {
-            new AlertDialog.Builder(this).setTitle(game.title).setMessage(game.instructions(storage))
+        boolean supportReady = testerNotices == null || game.hasSupport(storage);
+        if (!supportReady || !game.hasTitle(storage)) {
+            String instructions = game.instructions(storage);
+            if (!supportReady) {
+                instructions = "Follow the tester setup instructions to add TRX's support files.\n\n" + instructions;
+            }
+            new AlertDialog.Builder(this).setTitle(game.title).setMessage(instructions)
                     .setPositiveButton("OK", null).show();
             return;
         }
@@ -197,6 +216,33 @@ public final class LauncherActivity extends Activity {
 
     private String musicLabel() {
         return musicEnabled ? "Music On" : "Music Off";
+    }
+
+    private String readTesterNotices() {
+        try (InputStreamReader reader = new InputStreamReader(getAssets().open("trx-tester-notices.txt"),
+                StandardCharsets.UTF_8)) {
+            StringBuilder text = new StringBuilder();
+            char[] buffer = new char[4096];
+            int count;
+            while ((count = reader.read(buffer)) != -1) {
+                text.append(buffer, 0, count);
+            }
+            return text.toString();
+        } catch (FileNotFoundException exception) {
+            return null;
+        } catch (IOException exception) {
+            Log.w("TRX", "Could not read tester notices", exception);
+            return null;
+        }
+    }
+
+    private void showTesterNotices() {
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Licenses and Source").setMessage(testerNotices)
+                .setPositiveButton("Close", null).show();
+        TextView message = dialog.findViewById(android.R.id.message);
+        if (message != null) {
+            Linkify.addLinks(message, Linkify.WEB_URLS);
+        }
     }
 
     private void toggleMusic() {
@@ -266,6 +312,12 @@ public final class LauncherActivity extends Activity {
         if (key == KeyEvent.KEYCODE_BUTTON_Y) {
             if (keyDown && event.getRepeatCount() == 0) {
                 toggleMusic();
+            }
+            return true;
+        }
+        if (testerNotices != null && key == KeyEvent.KEYCODE_BUTTON_X) {
+            if (keyDown && event.getRepeatCount() == 0) {
+                showTesterNotices();
             }
             return true;
         }
