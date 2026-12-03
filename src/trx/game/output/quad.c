@@ -365,7 +365,7 @@ void Output_Quad_SetExternalTexture(
         .height = height,
         .bit_count = 32,
         .tex_format = GL_RGBA,
-        .tex_type = GL_UNSIGNED_INT_8_8_8_8_REV,
+        .tex_type = GL_UNSIGNED_BYTE,
         .uv = {
             { .u = 0.0f, .v = v0 },
             { .u = 1.0f, .v = v0 },
@@ -577,7 +577,7 @@ void Output_Quad_Render(OUTPUT_QUAD *const r)
     }
     M_ApplyFilter(r);
     GLint prev_sampler = 0;
-    glGetIntegeri_v(GL_SAMPLER_BINDING, 0, &prev_sampler);
+    glGetIntegerv(GL_SAMPLER_BINDING, &prev_sampler);
     glBindSampler(0, 0);
 
     const GLboolean was_blend_enabled = glIsEnabled(GL_BLEND);
@@ -586,7 +586,7 @@ void Output_Quad_Render(OUTPUT_QUAD *const r)
     }
 
     GLint bound_polygon_mode[2];
-    glGetIntegerv(GL_POLYGON_MODE, &bound_polygon_mode[0]);
+    TRX_GL_GetPolygonMode(bound_polygon_mode);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
     const GLboolean was_depth_test_enabled = glIsEnabled(GL_DEPTH_TEST);
@@ -625,7 +625,7 @@ void Output_Quad_RenderWithBlend(OUTPUT_QUAD *const r)
     }
     M_ApplyFilter(r);
     GLint prev_sampler = 0;
-    glGetIntegeri_v(GL_SAMPLER_BINDING, 0, &prev_sampler);
+    glGetIntegerv(GL_SAMPLER_BINDING, &prev_sampler);
     glBindSampler(0, 0);
 
     const GLboolean was_blend_enabled = glIsEnabled(GL_BLEND);
@@ -637,7 +637,7 @@ void Output_Quad_RenderWithBlend(OUTPUT_QUAD *const r)
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
     GLint bound_polygon_mode[2];
-    glGetIntegerv(GL_POLYGON_MODE, &bound_polygon_mode[0]);
+    TRX_GL_GetPolygonMode(bound_polygon_mode);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
     const GLboolean was_depth_test_enabled = glIsEnabled(GL_DEPTH_TEST);

@@ -70,7 +70,8 @@ void TRX_GL_FBO_Init(
     TRX_GL_CheckError();
 
     // direct draw to color attachment 0.
-    glDrawBuffer(GL_COLOR_ATTACHMENT0);
+    const GLenum draw_buffer = GL_COLOR_ATTACHMENT0;
+    glDrawBuffers(1, &draw_buffer);
     TRX_GL_CheckError();
 
     if (with_depth_stencil) {

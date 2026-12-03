@@ -64,6 +64,11 @@ static RESULT M_FailUnsupportedGraphics(const RESULT cause)
 {
     char *driver = TRX_GL_Context_DescribeDriver(m_Window);
 
+#ifdef __ANDROID__
+    char *message = String_Format(
+        "TRX requires OpenGL ES 3.2. Graphics driver: %s",
+        driver != nullptr ? driver : "unknown");
+#else
 #ifdef _WIN32
     const char *const hint =
         " Where the card is too old for that, installing "
@@ -80,6 +85,7 @@ static RESULT M_FailUnsupportedGraphics(const RESULT cause)
         "\n"
         "Installing the latest drivers for the graphics card usually helps.%s",
         driver != nullptr ? driver : "unknown", hint);
+#endif
 
     const RESULT result = Result_Prefix(cause, "%s", message);
 
@@ -93,10 +99,12 @@ static RESULT M_CreateGLContext(void)
     if (TRX_GL_Context_GetWindowHandle() != nullptr) {
         return OK; // GL context persists across mod switches
     }
+#ifndef __ANDROID__
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(
         SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+#endif
     const RESULT attached = TRX_GL_Context_Attach(m_Window);
     if (!IS_OK(attached)) {
         return M_FailUnsupportedGraphics(attached);
@@ -132,6 +140,12 @@ static RESULT M_SetupSDL(void)
 
 static void M_SetupGL(void)
 {
+#ifdef __ANDROID__
+    // Android chooses its EGL configuration while SDL creates the window.
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
+#endif
     // Setup minimum properties of GL context
     SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);

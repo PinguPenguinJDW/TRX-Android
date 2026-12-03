@@ -329,8 +329,11 @@ static RESULT M_Init(
 
     p->config = config;
 
+#ifndef __ANDROID__
+    // GLES multisamples automatically when the framebuffer has samples.
     glEnable(GL_MULTISAMPLE);
     TRX_GL_CheckError();
+#endif
 
     TRX_GL_Buffer_Init(&p->buffer, GL_ARRAY_BUFFER);
     TRX_GL_Buffer_Bind(&p->buffer);

@@ -132,6 +132,9 @@ RESULT TRX_GL_Context_Attach(void *window_handle)
         SDL_GL_MakeCurrent(m_Context.window_handle, m_Context.context),
         "the OpenGL context could not be activated: %s", SDL_GetError());
 
+#ifdef __ANDROID__
+    TRX_GL_ES_Init();
+#else
     const GLenum err = glewInit();
     if (err != GLEW_OK) {
         if (err != 4) {
@@ -143,6 +146,7 @@ RESULT TRX_GL_Context_Attach(void *window_handle)
         // https://github.com/nigels-com/glew/issues/417
         LOG_WARNING("GLEW failed to init: %d", err);
     }
+#endif
 
     LOG_INFO("OpenGL vendor string:   %s", glGetString(GL_VENDOR));
     LOG_INFO("OpenGL renderer string: %s", glGetString(GL_RENDERER));

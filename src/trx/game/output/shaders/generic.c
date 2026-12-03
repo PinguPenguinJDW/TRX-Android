@@ -63,8 +63,11 @@ static void M_DebugUBO(const GLuint program_id, const GLuint block_idx)
     for (GLint i = 0; i < uniform_count; ++i) {
         char name[256];
         GLsizei length;
-        glGetActiveUniformName(
-            program_id, uniform_indices[i], sizeof(name), &length, name);
+        GLint size;
+        GLenum type;
+        glGetActiveUniform(
+            program_id, uniform_indices[i], sizeof(name), &length, &size,
+            &type, name);
         LOG_DEBUG("  %s → offset %d", name, offsets[i]);
     }
 

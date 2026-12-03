@@ -160,7 +160,15 @@ static char *M_Preprocess(
 {
     ASSERT(content != nullptr);
 
-    const char *const version_ogl33c = "#version 330 core\n";
+#ifdef __ANDROID__
+    const char *const version = "#version 320 es\n"
+        "precision highp float;\nprecision highp int;\n"
+        "precision highp sampler2D;\nprecision highp sampler3D;\n"
+        "precision highp sampler2DArray;\nprecision highp samplerBuffer;\n"
+        "precision highp usamplerBuffer;\n";
+#else
+    const char *const version = "#version 330 core\n";
+#endif
     const char *stage_define = "";
     if (type == GL_VERTEX_SHADER) {
         stage_define = "#define VERTEX\n";
@@ -170,11 +178,11 @@ static char *M_Preprocess(
         stage_define = "#define FRAGMENT\n";
     }
 
-    const size_t bufsize = strlen(version_ogl33c) + strlen(stage_define)
+    const size_t bufsize = strlen(version) + strlen(stage_define)
         + (defines != nullptr ? strlen(defines) : 0) + strlen(content) + 1;
 
     char *const processed_content = Memory_Alloc(bufsize);
-    strcpy(processed_content, version_ogl33c);
+    strcpy(processed_content, version);
     strcat(processed_content, stage_define);
     if (defines != nullptr) {
         strcat(processed_content, defines);
@@ -308,8 +316,10 @@ void TRX_GL_Program_FragmentData(
     TRX_GL_PROGRAM *const program, const char *const name)
 {
     ASSERT(program != nullptr);
+#ifndef __ANDROID__
     glBindFragDataLocation(program->id, 0, name);
     TRX_GL_CheckError();
+#endif
 }
 
 GLint TRX_GL_Program_UniformLocation(

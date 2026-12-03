@@ -56,6 +56,13 @@ int gSlot;
 // is optional, so the vertex stage names its block after whichever stage reads
 // it: a block is matched across stages by its name, and a stage cannot declare
 // an input block and an output block under one name.
+#ifdef GL_ES
+    // GLES interpolates smoothly. Weight by clip W at the final vertex
+    // stage and undo the perspective denominator in the fragment stage.
+    #define AFFINE_INTERPOLATION
+#else
+    #define AFFINE_INTERPOLATION noperspective
+#endif
 #define MESH_VARYINGS             \
     vec4 eyePos;                  \
     vec3 normal;                  \
@@ -71,7 +78,7 @@ int gSlot;
     vec3 colorSub;                \
     vec3 addSub;                  \
     flat float reflectivity;      \
-    noperspective vec4 affineUV;  \
+    AFFINE_INTERPOLATION vec4 affineUV;  \
     flat int slot;
 
 #ifdef SUBDIVIDE
@@ -356,6 +363,9 @@ void main(void) {
         gOut.texUV *= inTrapezoidRatios;
     }
     gOut.affineUV = vec4(gOut.texUV, gOut.trapezoidRatios);
+#if defined(GL_ES) && !defined(SUBDIVIDE)
+    gOut.affineUV *= gl_Position.w;
+#endif
 
     // The vertex diffuse is lit first and then modulated by the texture (or by
     // the flat polygon's palette color). Keep the lighting component separate
@@ -622,6 +632,10 @@ void emitAt(vec3 w)
     gOut.affineUV =
         gIn[0].affineUV * w.x + gIn[1].affineUV * w.y + gIn[2].affineUV * w.z;
 
+#ifdef GL_ES
+    gOut.affineUV *= gl_Position.w;
+#endif
+
     // The flat members hold one value for the whole face.
     gOut.slot = gIn[0].slot;
     gOut.flags = gIn[0].flags;
@@ -789,10 +803,14 @@ void main(void) {
         // texture coordinates flat across the face, which is what warps its
         // textures as the camera turns.
         bool affine = uAffineMappingEnabled != 0;
-        vec2 uv = affine ? gIn.affineUV.xy : gIn.texUV;
+        vec4 affineUV = gIn.affineUV;
+#ifdef GL_ES
+        affineUV *= gl_FragCoord.w;
+#endif
+        vec2 uv = affine ? affineUV.xy : gIn.texUV;
         vec3 texCoords = vec3(uv.x, uv.y, gIn.texLayer);
         if (uTrapezoidFilterEnabled != 0) {
-            texCoords.xy /= affine ? gIn.affineUV.zw : gIn.trapezoidRatios;
+            texCoords.xy /= affine ? affineUV.zw : gIn.trapezoidRatios;
         }
         if ((gIn.flags & VERT_TEX_WRAP) == 0u) {
             texCoords.xy = clampTexAtlas(texCoords.xy, gIn.atlasSize);

@@ -180,7 +180,8 @@ static void M_RenderPass(
             &p->sampler, GL_TEXTURE_MIN_FILTER, gl_filter);
         TRX_GL_Sampler_Parameteri(
             &p->sampler, GL_TEXTURE_MAG_FILTER, gl_filter);
-        glGetIntegeri_v(GL_SAMPLER_BINDING, 0, &prev_sampler);
+        glActiveTexture(GL_TEXTURE0);
+        glGetIntegerv(GL_SAMPLER_BINDING, &prev_sampler);
         TRX_GL_Sampler_Bind(&p->sampler, 0);
     }
 

@@ -15,6 +15,11 @@ static struct {
 
 void TRX_GL_GpuTimer_Init(const bool is_enabled)
 {
+#ifdef __ANDROID__
+    if (!TRX_GL_ES_HasTimerQueries()) {
+        return;
+    }
+#endif
     if (m_Priv.active || !is_enabled) {
         return;
     }
@@ -69,8 +74,8 @@ void TRX_GL_GpuTimer_Collect(void)
             m_Priv.result_ms[slot] = 0.0;
             continue;
         }
-        GLint ready = 0;
-        glGetQueryObjectiv(
+        GLuint ready = 0;
+        glGetQueryObjectuiv(
             m_Priv.queries[slot][idx], GL_QUERY_RESULT_AVAILABLE, &ready);
         if (!ready) {
             continue;

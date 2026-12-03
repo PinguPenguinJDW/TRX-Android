@@ -185,7 +185,7 @@ static void M_RenderPass(
     glVertexAttrib1f(OUTPUT_MESH_ATTR_SHADE, SHADE_NEUTRAL);
 
     GLint bound_polygon_mode[2];
-    glGetIntegerv(GL_POLYGON_MODE, &bound_polygon_mode[0]);
+    TRX_GL_GetPolygonMode(bound_polygon_mode);
     glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     if (p->scheduled_spheres->count > 0) {
         M_DrawScheduled(p, p->scheduled_spheres);

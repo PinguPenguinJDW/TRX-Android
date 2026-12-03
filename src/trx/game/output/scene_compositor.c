@@ -117,8 +117,7 @@ static void M_PrepareScene(const M_PRIV *const p)
     TRX_GL_CheckError();
 #endif
 
-    if (GLEW_EXT_texture_filter_anisotropic
-        || GLEW_ARB_texture_filter_anisotropic) {
+    if (TRX_GL_HasAnisotropy()) {
         glSamplerParameterf(
             p->sampler_id, GL_TEXTURE_MAX_ANISOTROPY_EXT,
             g_Config.rendering.anisotropy_filter);

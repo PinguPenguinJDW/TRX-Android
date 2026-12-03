@@ -246,7 +246,7 @@ static void M_RenderPass(
         if (g_Config.debug.enable_debug_portals) {
             GLint bound_polygon_mode[2];
             glDisable(GL_DEPTH_TEST);
-            glGetIntegerv(GL_POLYGON_MODE, &bound_polygon_mode[0]);
+            TRX_GL_GetPolygonMode(bound_polygon_mode);
             glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
             glDrawArrays(
                 GL_LINES, mesh->portals.vertex_start,

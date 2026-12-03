@@ -1573,25 +1573,6 @@ MESH_BATCHER *MeshBatcher_Create(void)
     glGenBuffers(1, &batcher->batch.ebo);
     glGenBuffers(2, &batcher->batch.ubo);
     glGenTextures(4, &batcher->batch.geom_data);
-    const GLuint textures[4] = {
-        batcher->batch.geom_data,
-        batcher->batch.tex_data,
-        batcher->batch.shade_data,
-        batcher->batch.geom_colors,
-    };
-    const GLuint sources[4] = {
-        batcher->vbo.geom,
-        batcher->vbo.tex,
-        batcher->vbo.shade,
-        batcher->vbo.geom,
-    };
-    const GLenum formats[4] = { GL_R32UI, GL_R32UI, GL_R32UI, GL_RGBA8 };
-    for (int32_t i = 0; i < 4; i++) {
-        glBindTexture(GL_TEXTURE_BUFFER, textures[i]);
-        glTexBuffer(GL_TEXTURE_BUFFER, formats[i], sources[i]);
-    }
-    glBindTexture(GL_TEXTURE_BUFFER, 0);
-
     return batcher;
 }
 
@@ -1764,6 +1745,27 @@ void MeshBatcher_Seal(MESH_BATCHER *const batcher)
     TRX_GL_TRACK_DATA(
         glBufferData, GL_ARRAY_BUFFER,
         batcher->vertex_count * sizeof(M_MESH_SHADE), nullptr, GL_DYNAMIC_DRAW);
+
+    // Buffer textures need a data store before they can be attached on GLES.
+    const GLuint textures[4] = {
+        batcher->batch.geom_data,
+        batcher->batch.tex_data,
+        batcher->batch.shade_data,
+        batcher->batch.geom_colors,
+    };
+    const GLuint sources[4] = {
+        batcher->vbo.geom,
+        batcher->vbo.tex,
+        batcher->vbo.shade,
+        batcher->vbo.geom,
+    };
+    const GLenum formats[4] = { GL_R32UI, GL_R32UI, GL_R32UI, GL_RGBA8 };
+    for (int32_t i = 0; i < 4; i++) {
+        glBindTexture(GL_TEXTURE_BUFFER, textures[i]);
+        glTexBuffer(GL_TEXTURE_BUFFER, formats[i], sources[i]);
+        TRX_GL_CheckError();
+    }
+    glBindTexture(GL_TEXTURE_BUFFER, 0);
 
     // Upload vertex data
     for (int32_t i = 0; i < batcher->bindings->count; i++) {

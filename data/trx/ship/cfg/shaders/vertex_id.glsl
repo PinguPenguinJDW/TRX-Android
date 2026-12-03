@@ -18,6 +18,7 @@ void main(void) {
     int index = int(id & 0xFFFFFFu);
     bool known = slot == uFirstSlot || slot == uFirstSlot + 1;
     vertMatch = known && index == uExpected ? 1 : 0;
+    gl_PointSize = 1.0;
     gl_Position = vec4(slot == uFirstSlot + 1 ? 0.5 : -0.5, 0.0, 0.0, 1.0);
 }
 
