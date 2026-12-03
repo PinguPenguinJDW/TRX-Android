@@ -34,6 +34,6 @@ target_include_directories(main PRIVATE "${CMAKE_CURRENT_LIST_DIR}/include" "${R
 target_link_libraries(main PRIVATE SDL2::SDL2 lua pcre2-8 GLESv3 android log z m)
 foreach(lib IN ITEMS avfilter avformat avcodec swscale swresample avutil)
     add_library(${lib} SHARED IMPORTED)
-    set_target_properties(${lib} PROPERTIES IMPORTED_LOCATION "${DEPS}/lib/arm64-v8a/lib${lib}.so")
+    set_target_properties(${lib} PROPERTIES IMPORTED_LOCATION "${FFMPEG_LIB_DIR}/lib${lib}.so")
     target_link_libraries(main PRIVATE ${lib})
 endforeach()
