@@ -70,6 +70,28 @@ Each game applies the Android enhanced graphics preset on first launch to settin
 
 Use the in-game graphics settings to change frame rate, multisampling, filtering or surface relief. A relief setting of 0% restores the original flat shading on textured surfaces. The Android preset is available in the presets menu to reapply later.
 
+## Carry over OpenLara saves
+
+The Android app uses TRX's native passport format. The optional [host-side importer](import_openlara_saves.py) reads OpenLara OLS2 saves from the retail PC data layout and writes individual TRX v24 slots. Its supported locations are the first five TR1 level starts and the tested standing checkpoints in St. Francis' Folly, The Great Wall and Jungle. The original files and personal slots are separate from the APK and source tree.
+
+To reproduce the conversion, use a disposable copy of a desktop TRX build matching the Android core, with the same retail level data, catalogs and injections. Give it an empty `saves/` directory. For every target level, use the native engine to save its initial state into the slot with the same number as the level. For example, the following replay creates the St. Francis' Folly template in TR1 slot 5.
+
+```text
+startup engine 1
+startup mod "tr1"
+startup level-num 5
+@+1: lua assert(trx.savegame.save(5))
+@+1: quit
+```
+
+Run `TRX.exe --headless --test-replay <replay-file>` with `TRX_DIR` set to the disposable installation and `TRX_SAVES_DIR` set to its `saves` directory. Repeat for TR1 levels 1–5 and level 1 of TR2 and TR3. On a host with Python and PyMongo installed, the following command converts the TR1 file. The importer's JSON output gives each slot's number, level and SHA-256 hash.
+
+```powershell
+python android/import_openlara_saves.py --game 1 --source build/android/import-source/tr1/savegame.dat --engine-dir build/android/import-host --output build/android/migrated-saves --first-slot 10
+```
+
+Copy each converted `trN/save_trN_XX.dat` into an empty slot under the Android app's `files/saves/trN/`. File suffixes start at zero, so `save_tr1_14.dat` appears as slot 15. Open the chosen game's passport and select **Load Game**. The checkpoint conversion carries Lara's room, position, facing, health and supported inventory. Internal enemy decisions, camera and audio state can differ between engines. Subsequent saves made through TRX's passport are ordinary TRX saves.
+
 ## Take an upstream update
 
 The local branch `android/first-playable` carries the port. The `upstream` remote points to LostArtefacts/TRX. Its shared engine, gameplay, Lua modules, level scripts and render assets stay in their upstream directories. The Android wrapper builds that checkout into `libmain.so`. Its Java activity provides storage, orientation and launch arguments through SDL. The GLES backend and shared shader compatibility changes are the main engine integration points.
