@@ -24,6 +24,7 @@
 #include <libavutil/rational.h>
 #include <libavutil/samplefmt.h>
 #include <libswresample/swresample.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -246,18 +247,35 @@ static RESULT M_BuildFilterGraph(AUDIO_DECODER *const decoder)
         return FAIL("the filter output format would not hold");
     }
 
-    char *const tempo_args = String_Format("tempo=%f", decoder->speed);
-    AVFilterContext *stretch = nullptr;
-    const int32_t stretch_result = avfilter_graph_create_filter(
-        &stretch, avfilter_get_by_name("rubberband"), "stretch", tempo_args,
-        nullptr, decoder->filter_graph);
-    Memory_Free(tempo_args);
-    if (stretch_result < 0
-        || avfilter_link(decoder->filter_src, 0, stretch, 0) < 0) {
-        return FAIL("the time stretch filter could not be created");
+    const AVFilter *filter = avfilter_get_by_name("rubberband");
+    const bool use_atempo = filter == nullptr;
+    if (use_atempo) {
+        filter = avfilter_get_by_name("atempo");
     }
+    FAIL_IF(filter == nullptr, "no time stretch filter is available");
 
-    if (avfilter_link(stretch, 0, decoder->filter_sink, 0) < 0
+    AVFilterContext *previous = decoder->filter_src;
+    double remaining = decoder->speed;
+    do {
+        // atempo supports at least half speed per stage and may skip samples
+        // above double speed. Chain stages to preserve the full turbo range.
+        double tempo = remaining;
+        if (use_atempo) {
+            CLAMP(tempo, 0.5, 2.0);
+        }
+        char *const tempo_args = String_Format("tempo=%f", tempo);
+        AVFilterContext *stretch = nullptr;
+        const int32_t stretch_result = avfilter_graph_create_filter(
+            &stretch, filter, nullptr, tempo_args, nullptr, decoder->filter_graph);
+        Memory_Free(tempo_args);
+        if (stretch_result < 0 || avfilter_link(previous, 0, stretch, 0) < 0) {
+            return FAIL("the time stretch filter could not be created");
+        }
+        previous = stretch;
+        remaining /= tempo;
+    } while (remaining != 1.0);
+
+    if (avfilter_link(previous, 0, decoder->filter_sink, 0) < 0
         || avfilter_graph_config(decoder->filter_graph, nullptr) < 0) {
         return FAIL("the filter graph could not be configured");
     }
@@ -536,7 +554,9 @@ RESULT AudioDecoder_SetSpeed(AUDIO_DECODER *const decoder, const double speed)
 {
     ASSERT(decoder != nullptr);
 
-    FAIL_IF(speed <= 0.0, "audio cannot decode at %f times its rate", speed);
+    FAIL_IF(
+        !isfinite(speed) || speed <= 0.0,
+        "audio cannot decode at %f times its rate", speed);
     if (speed == decoder->speed) {
         return OK;
     }

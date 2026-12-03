@@ -367,6 +367,19 @@ static char *M_ResolveCasePathCached(const char *const path)
     if (path_copy[0] == '/') {
         strcpy(current_path, "/");
         path_piece++;
+#ifdef __ANDROID__
+        // Android permits access to the app directory even when some of its
+        // ancestors cannot be listed. Resolve case within the app directory.
+        const char *const root = m_Context.trx_dir;
+        if (root != nullptr && root[0] == '/') {
+            const size_t root_len = strlen(root);
+            if (strncmp(path_copy, root, root_len) == 0
+                && (path_copy[root_len] == '/' || path_copy[root_len] == '\0')) {
+                strcpy(current_path, root);
+                path_piece = path_copy + root_len;
+            }
+        }
+#endif
     } else if (strstr(path_copy, ":\\") || strstr(path_copy, ":/")) {
         strcpy(current_path, path_copy);
         char *drive_sep = strstr(current_path, ":\\");

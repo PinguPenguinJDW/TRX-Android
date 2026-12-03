@@ -11,6 +11,10 @@
 
 #include <string.h>
 
+#ifdef __ANDROID__
+    #include <SDL2/SDL_main.h>
+#endif
+
 int main(int argc, char *argv[])
 {
     VECTOR *raw_args = Vector_Create(sizeof(const char *));

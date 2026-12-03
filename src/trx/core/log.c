@@ -5,6 +5,17 @@
 #include <sys/time.h>
 #include <time.h>
 
+#ifdef __ANDROID__
+    #include <android/log.h>
+
+static const int m_LogPriorities[] = {
+    [LOG_LEVEL_DEBUG] = ANDROID_LOG_DEBUG,
+    [LOG_LEVEL_INFO] = ANDROID_LOG_INFO,
+    [LOG_LEVEL_WARNING] = ANDROID_LOG_WARN,
+    [LOG_LEVEL_ERROR] = ANDROID_LOG_ERROR,
+};
+#endif
+
 #define M_FORMAT "%s | %s [%s:%d:%s] "
 
 // How much log text the file holds before it reaches the disk. Every write
@@ -89,8 +100,10 @@ void Log_Message(
         va_end(vb);
     }
 
-    // print to stdout
     if (level >= m_LogLevel) {
+#ifdef __ANDROID__
+        __android_log_vprint(m_LogPriorities[level], "TRX", fmt, va);
+#else
         if (m_UseAnsiColors) {
             printf("%s", log_color);
         }
@@ -101,6 +114,7 @@ void Log_Message(
         }
         printf("\n");
         fflush(stdout);
+#endif
     }
 
     va_end(va);
