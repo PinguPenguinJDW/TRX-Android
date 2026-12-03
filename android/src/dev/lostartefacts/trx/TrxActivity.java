@@ -8,7 +8,6 @@ import android.os.Build;
 import android.os.Process;
 import android.os.SystemClock;
 import android.system.ErrnoException;
-import android.system.Os;
 import android.util.Log;
 import android.util.SparseIntArray;
 import android.view.KeyEvent;
@@ -33,7 +32,8 @@ public final class TrxActivity extends SDLActivity {
         File root = TrxGame.storage(this);
         try {
             TrxAssets.install(getAssets(), root);
-            Os.setenv("TRX_DIR", root.getAbsolutePath(), true);
+            // Set this in SDL's native runtime, including on ABI-translated devices.
+            nativeSetenv("TRX_DIR", root.getAbsolutePath());
             Log.i(TAG, "Game directory: " + root.getAbsolutePath());
         } catch (IOException | ErrnoException exception) {
             Log.e(TAG, "Preparing game directory " + root, exception);
