@@ -1,6 +1,6 @@
 # TRX on Android
 
-Open **TRX** to choose Tomb Raider I, II or III. Each selection opens that game's title and passport. The target is an ARM64 phone with OpenGL ES 3.2 and Android API 24 or newer.
+Open **TRX** to choose Tomb Raider I, II, III or IV. Each selection opens that game's native title menu. The target is an ARM64 phone with OpenGL ES 3.2 and Android API 24 or newer.
 
 ## Build on Windows
 
@@ -10,7 +10,7 @@ Install Git, Python 3.12+, a JDK (tested with 21), and the following Android SDK
 - Platform-tools for ADB
 - NDK 27.0.12077973 and SDK CMake 3.22.1
 
-Run this command from the repository root in PowerShell. It builds and verifies the native libraries, then packages and signs the APK. The first build downloads pinned native dependencies and official TRX support packs for all three games. Downloaded files, native objects, and the APK live under `build/android/`.
+Run this command from the repository root in PowerShell. It builds and verifies the native libraries, then packages and signs the APK. The first build downloads pinned native dependencies and official TRX support packs for all four games. Downloaded files, native objects, and the APK live under `build/android/`.
 
 ```powershell
 python android/build_apk.py
@@ -42,9 +42,9 @@ If the phone already holds the previous OpenLara collection, run the following. 
 
 For a fresh device, the root is `/sdcard/Android/data/dev.lostartefacts.trx.debug/files/`. Follow the [upstream PC file mapping](../docs/trx/INSTALLING.md#manually-copying-original-game-files) under `games/tr1`, `games/tr2` and `games/tr3`. TR1 uses `.PHD` levels. TR2 and TR3 use `.TR2` levels and `main.sfx`. Copy each game's original movies into its own `fmv/` directory. TR3 uses its own `cuts/` and `audio/cdaudio.wad`. TR1 numbered music uses names such as `track57.ogg`. For TR2 PC data without CD audio, the upstream installer offers a [TR2 music pack](https://lostartefacts.dev/aux/trx/tr2-music.zip) that extracts under the same root.
 
-The selector uses the packaged title artwork or, when present, `launcher/tr1.jpg`, `tr2.jpg` and `tr3.jpg` from the previous launcher. Its bitmap font uses `launcher/classic-font.png` and `launcher/classic-font.json`. Copy these five files from the earlier project's `launcher-art` directory to reproduce its appearance. The music switch controls the selector's TR1 title theme.
+The selector uses the packaged title artwork or, when present, `tr1.jpg` through `tr4.jpg` from the previous launcher. To use its artwork and bitmap font, copy those four images, `classic-font.png` and `classic-font.json` from `launcher-art/` to the collection's `files/launcher/` directory. The music switch controls the selector's TR1 title theme.
 
-Open inventory and select the passport to save or load. TRX writes its own slots under `saves/tr1`, `saves/tr2` and `saves/tr3`. Use the same APK signature and `adb install -r` to keep these slots across builds.
+In TR1–III, open inventory and select the passport to save or load. Each game stores its slots in its own directory under `saves/`. Use the same APK signature and `adb install -r` to keep these slots across builds.
 
 | Action | PlayStation | Xbox |
 | --- | --- | --- |
@@ -63,6 +63,19 @@ Open inventory and select the passport to save or load. TRX writes its own slots
 | Return to game selector | Hold L1 + R1 and press Options | Hold LB + RB and press Menu |
 
 In the selector, press Triangle or Y to toggle the title music. The touchscreen also works for selection and play.
+
+## Tomb Raider IV — The Last Revelation
+
+Choose **Tomb Raider IV** in the collection to launch The Last Revelation. To add just the fourth game's original data to an existing installation, run the helper with `tr4`.
+
+```powershell
+& $adb push android/provision-openlara.sh /data/local/tmp/provision-openlara.sh
+& $adb shell sh /data/local/tmp/provision-openlara.sh tr4
+```
+
+For manual installation, copy the original PC game's `.tr4` levels and `cutseq.pak` into `games/tr4/levels/`, the numbered WAV files into `games/tr4/audio/`, and the FMVs into `games/tr4/fmv/`. These paths are relative to the collection's `/sdcard/Android/data/dev.lostartefacts.trx.debug/files/`. Use lowercase filenames for Android. TR4 writes native saves under `saves/tr4/`.
+
+TR4 is experimental upstream. On a Pixel 9 Pro, the Android build launched Angkor Wat from New Game, accepted virtual gamepad input and restored Lara's saved position from Load Game after restarting the game. The engine's `endlevel` command also advanced from Angkor Wat into Race for the Iris. Campaign coverage beyond that transition is unverified.
 
 ## Graphics
 
@@ -106,7 +119,7 @@ git merge upstream/develop
 python android/build_apk.py
 ```
 
-The native build reads the C and Lua lists in `src/meson.build` and runs the upstream generators. If upstream restructures that manifest, changes dependencies, or changes the desktop GL API or shaders, review the Android adapter during the merge. The APK packager reads the checkout's tracked TR1–III and shared runtime assets, then adds Android-specific assets from `android/assets/`. Its Android version name comes from `git describe --tags --match 'trx-*' --always`. Keep the generated debug keystore for subsequent test builds.
+The native build reads the C and Lua lists in `src/meson.build` and runs the upstream generators. If upstream restructures that manifest, changes dependencies, or changes the desktop GL API or shaders, review the Android adapter during the merge. The APK packager reads the checkout's tracked TR1–IV and shared runtime assets, then adds Android-specific assets from `android/assets/`. Its Android version name comes from `git describe --tags --match 'trx-*' --always`. Keep the generated debug keystore for subsequent test builds.
 
 After installing an update, launch Caves, check that Lara and the room render, move and jump, open inventory, pause and resume. Background the app and return to the same scene. Inspect `adb logcat -s TRX:V` for renderer or startup errors. With TRX in the foreground and Caves running, this repeatable check registers an Android virtual gamepad and captures the screen after each input for visual comparison.
 

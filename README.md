@@ -21,7 +21,8 @@ to proprietary components. TRX is a single engine capable of running TR1, TR2,
 TR3, and custom levels respecting each of the distinct, classic engines'
 mechanics.
 
-This fork includes an Android launcher for playing TR1–III with a controller.
+This fork includes an Android launcher for playing TR1–III and the experimental
+TR4 engine with a controller. All four games share the same selection screen.
 The [Android guide](android/README.md) covers building, installing original game
 data, and updating the engine from upstream.
 
