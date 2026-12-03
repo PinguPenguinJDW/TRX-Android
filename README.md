@@ -1,154 +1,36 @@
-<div align="center">
-<h1>TRX – Tomb Raider I-III: Community Edition</h1>
+# TRX for Android
 
-<p align="center">
-  <a href="https://lostartefacts.dev/">
-    <img src="data/trx/icon.png" style="width: 128px;" alt="TRX logo"/>
-  </a>
-</p>
+Play the classic PC versions of Tomb Raider I, II, III and IV on an ARM64 Android phone. This unofficial fork brings the Lost Artefacts TRX engine to Android with a controller-friendly game selector. Pick an adventure to open its own title screen, inventory and save menu. Tomb Raider IV: The Last Revelation is experimental.
 
-<a href="https://github.com/LostArtefacts/TRX/releases?q=prerelease%3Afalse&expanded=true">
-    <img src="data/download_trx.svg"/>
-</a>
-</div>
+**Get started** · [Build the Android preview and copy your game files](android/README.md) · [Android source preview](https://github.com/PinguPenguinJDW/TRX-Android/releases/tag/android-preview-1)
 
-<hr/>
+Bring the original PC data for each game you want to play. The guide walks through building an APK on Windows, installing it over USB, and copying the levels, sound and movies from your own installation. The phone needs Android 7.0 or later and OpenGL ES 3.2.
 
-Welcome to **TRX** – an open-source reimplementation of **Tomb Raider 1**,
-**Tomb Raider 2** and **Tomb Raider 3**. TRX aims to enhance these classic
-games through decompilation and the implementation of open-source alternatives
-to proprietary components. TRX is a single engine capable of running TR1, TR2,
-TR3, and custom levels respecting each of the distinct, classic engines'
-mechanics.
+![Android game selector with Tomb Raider IV selected](android/screenshots/game-selector.png)
 
-This fork includes an Android launcher for playing TR1–III and the experimental
-TR4 engine with a controller. All four games share the same selection screen.
-The [Android guide](android/README.md) covers building, installing original game
-data, and updating the engine from upstream.
+*Pixel 9 Pro. This selector uses optional custom title artwork and lettering.*
 
-## Showcase
-<table>
-    <tr>
-        <th>
-            Restored braid in TR1
-            <img src="docs/showcase/braid.jpg"/>
-        </th>
-        <th>
-            Enemy health bar and UI scaling
-            <img src="docs/showcase/enemy_health_bar_and_scaling.jpg"/>
-        </th>
-    </tr>
-    <tr>
-        <th>
-            Photo mode
-            <img src="docs/showcase/photo_mode.webp"/>
-        </th>
-        <th>
-            3D pickups
-            <img src="docs/showcase/3d_pickups.jpg"/>
-        </th>
-    </tr>
-    <tr>
-        <th>
-            Skybox support
-            <img src="docs/showcase/skybox.jpg"/>
-        </th>
-        <th>
-            Updated moveset including sprint
-            <img src="docs/showcase/sprint.webp"/>
-        </th>
-    </tr>
-    <tr>
-        <th>
-            Customizable draw distance
-            <img src="docs/showcase/draw_distance.webp"/>
-        </th>
-        <th>
-            Developer console
-            <img src="docs/showcase/console.webp"/>
-        </th>
-    </tr>
-    <tr>
-        <th>
-            Detailed level stats
-            <img src="docs/showcase/compass_stats.jpg"/>
-        </th>
-        <th>
-            PS1 UI and expanded options
-            <img src="docs/showcase/ps1_ui_and_options.webp"/>
-        </th>
-    </tr>
-</table>
+## What the Android fork adds
 
-## Download
+- A four-game launcher with touch and controller navigation, title music, and a shortcut to return to the selector.
+- An OpenGL ES renderer with a native-resolution, 60 FPS default. The Android graphics preset adds 4× multisample anti-aliasing where supported, bilinear and anisotropic filtering, adjustable texture relief, and the engine’s lighting, fog, water and shadow effects.
+- Interpolated 30, 60, 90 or 120 FPS rendering with a display refresh request. Gameplay simulation runs at the original 30 ticks per second. The frame counter and in-game screenshot shortcuts work from a controller.
+- Separate native saves for each game and an optional importer for a limited set of OpenLara checkpoints. The launcher asks for confirmation before returning to the selector.
 
-Download the latest TRX release:
+## Tested on a Pixel 9 Pro
 
-<a href="https://github.com/LostArtefacts/TRX/releases?q=prerelease%3Afalse&expanded=true">
-    <img src="data/download_trx.svg"/>
-</a>
+| Tomb Raider I · Caves | Tomb Raider IV · Angkor Wat |
+| --- | --- |
+| ![Lara in the snow at the entrance to Caves](android/screenshots/caves.png) | ![Young Lara in Angkor Wat, with daylight entering through the temple wall](android/screenshots/angkor-wat.png) |
 
-### Installation instructions
+- **TR1–III.** Device checks covered the three native title menus and loading saved positions in St. Francis’ Folly, The Great Wall and Jungle. In Caves, the controller check exercised movement, jump, inventory, pause, the FPS counter and screenshots.
+- **TR4.** New Game reached Angkor Wat. Movement, jumping, saving and loading after an app restart were exercised. The engine’s level-complete command advanced to Race for the Iris. Full campaign progression remains unverified.
+- **Performance.** With 120 FPS selected on the Pixel, two short Caves samples averaged 116 and 120 presented frames per second at 2142 × 960. Sustained performance, other levels and other phones can differ.
 
-Please refer to [this document](docs/trx/INSTALLING.md).
+The device controller checks used Android virtual gamepad events. Reports from other phones and physical controllers are welcome. Include the phone, Android version, game, level, graphics settings and reproduction steps in an [Android fork issue](https://github.com/PinguPenguinJDW/TRX-Android/issues).
 
+## Upstream and credits
 
-### Changelog
+Lost Artefacts and the TRX contributors maintain the original game engine, gameplay, Lua modules, UI and desktop releases. Core Design created the original Tomb Raider games. Upstream artwork credits include Kidd Bowyer for the TR1 title screen, goblan and posix for HD assets, and Arsunt for TR2 HD images.
 
-Please refer to [this document](docs/CHANGELOG.md).
-
-
-## Q&A
-
-1. **Are all three games fully playable from beginning to end?**
-
-    Yes! If you encounter a bug, please file a ticket.
-
-2. **Can we get HD textures? What about other visual updates?**
-
-    Regarding HD texture packs, that feature is not currently planned.
-
-    As for other visual updates, being able to introduce reflections and
-    skyboxes shows that quite literally the sky is the limit. TRX is constantly
-    getting new rendering improvements and texture fixes. But great stuff
-    takes time.
-
-3. **Can I play this on Mac, Linux, Android...?**
-
-    Currently supported platforms include Windows, Linux and macOS.
-
-4. **Can I play this with a controller?**
-
-    TRX supports a wide variety of controllers out of the box with no
-    additional software required. The keyboard or controller controls
-    can be fully customized in the Controls menu with multiple layouts.
-    Multi-key combo shortcuts (up to 3 keys) and two binding slots per
-    action are also supported.
-
-5. **What about TR4 support?**
-
-    TR4 work is well underway! Still early, but we're moving _fast_. Keep track
-    of progress by checking out the [changelog](docs/CHANGELOG.md) and
-    [release showcases](https://www.youtube.com/@lostartefacts). Please note
-    that tickets for problems specific to TR4 raised before the game is fully
-    supported will most likely be closed.
-
-
-## Website
-The Lost Artefacts team is a small, passionate community of developers and
-creators with a deep love for the classic Tomb Raider titles. Our team builds
-and maintains freeware fan projects that celebrate Lara Croft's iconic
-adventures. Visit the website by clicking the logo below for more information
-on TRX and its documentation as well as other Tomb Raider projects.
-
-<p align="left">
-  <a href="https://lostartefacts.dev/">
-    <img src="data/lostartefacts.png" style="width: 128px;" alt="TRX logo"/>
-  </a>
-</p>
-
-## Credits
-
-- Endless GitHub contributors.
-- TR1 title screen image by Kidd Bowyer. HD assets by goblan and posix.
-- TR2 HD images by Arsunt.
+[Upstream TRX](https://github.com/LostArtefacts/TRX) · [Lost Artefacts](https://lostartefacts.dev/) · [Desktop installation](docs/trx/INSTALLING.md) · [Upstream changelog](docs/CHANGELOG.md) · [GNU GPL v3](COPYING.md)
