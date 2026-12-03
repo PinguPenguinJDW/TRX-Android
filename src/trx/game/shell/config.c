@@ -234,7 +234,7 @@ void Shell_HandleConfigChange(const CONFIG_CHANGE *const change)
         || L_CHANGED(rendering.enable_palette_quantize)
         || L_CHANGED(rendering.enable_wireframe)
         || L_CHANGED(rendering.wireframe_width)
-        || L_CHANGED(rendering.enable_vsync)
+        || L_CHANGED(rendering.fps) || L_CHANGED(rendering.enable_vsync)
         || L_CHANGED(rendering.anisotropy_filter)) {
         Output_ApplyRenderSettings();
     }

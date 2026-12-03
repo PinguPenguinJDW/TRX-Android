@@ -31,6 +31,7 @@
 typedef struct {
     VECTOR *sources;
     GLuint sampler_id;
+    GLfloat max_anisotropy;
     int32_t capture_depth;
 } M_PRIV;
 
@@ -120,7 +121,7 @@ static void M_PrepareScene(const M_PRIV *const p)
     if (TRX_GL_HasAnisotropy()) {
         glSamplerParameterf(
             p->sampler_id, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            g_Config.rendering.anisotropy_filter);
+            MIN(g_Config.rendering.anisotropy_filter, p->max_anisotropy));
         TRX_GL_CheckError();
     }
 
@@ -208,6 +209,9 @@ void SceneCompositor_Init(void)
     M_PRIV *const p = &m_Priv;
     TRX_GL_GpuTimer_Init(Shell_GetArgs()->debug_render_performance);
     p->sources = Vector_Create(sizeof(SCENE_SOURCE *));
+    if (TRX_GL_HasAnisotropy()) {
+        glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &p->max_anisotropy);
+    }
     glGenSamplers(1, &p->sampler_id);
     glSamplerParameteri(p->sampler_id, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glSamplerParameteri(p->sampler_id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);

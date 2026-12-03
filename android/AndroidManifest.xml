@@ -11,19 +11,24 @@
         android:debuggable="true"
         android:extractNativeLibs="true"
         android:icon="@drawable/trx_icon"
-        android:label="TRX Debug"
+        android:label="TRX"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <meta-data android:name="SDL_ENV.SDL_ACCELEROMETER_AS_JOYSTICK" android:value="0" />
         <activity
-            android:name="dev.lostartefacts.trx.TrxActivity"
+            android:name="dev.lostartefacts.trx.LauncherActivity"
             android:configChanges="keyboard|keyboardHidden|locale|layoutDirection|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true"
-            android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name="dev.lostartefacts.trx.TrxActivity"
+            android:configChanges="keyboard|keyboardHidden|locale|layoutDirection|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="false"
+            android:process=":game"
+            android:screenOrientation="sensorLandscape" />
     </application>
 </manifest>

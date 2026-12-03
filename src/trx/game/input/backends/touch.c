@@ -11,6 +11,7 @@
 
 #include <SDL2/SDL_events.h>
 #include <SDL2/SDL_touch.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define M_MAX_POSITIONS 64
@@ -379,6 +380,18 @@ static void M_Shutdown(void)
 
 static void M_ProcessEvent(const SDL_Event *const event)
 {
+#ifdef __ANDROID__
+    if (event->type == SDL_CONTROLLERBUTTONDOWN
+        || (event->type == SDL_CONTROLLERAXISMOTION
+            && abs((int)event->caxis.value) > 16000)) {
+        if (TouchOverlay_IsVisible() && !TouchOverlay_HasAnyFingerDown()) {
+            TouchOverlay_SetVisible(false);
+        }
+    } else if (event->type == SDL_FINGERDOWN && g_Config.input.enable_touch_controls
+        && M_IsDirectDevice(event->tfinger.touchId)) {
+        TouchOverlay_SetVisible(true);
+    }
+#endif
     if (event->type == SDL_FINGERDOWN && !g_Config.input.enable_touch_controls
         && M_IsDirectDevice(event->tfinger.touchId)) {
         CONFIG_SET(g_Config.input.enable_touch_controls, true);

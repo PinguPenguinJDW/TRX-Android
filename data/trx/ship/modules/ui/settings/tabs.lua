@@ -305,6 +305,7 @@ local TABS = {
     "rendering.fps",
     "rendering.enable_trapezoid_filter",
     "rendering.texture_filter",
+    "rendering.surface_relief",
     "rendering.ui_filter",
     "rendering.fmv_filter",
     "rendering.anisotropy_filter",

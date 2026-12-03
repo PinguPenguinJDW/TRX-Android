@@ -41,7 +41,7 @@
     X_DECLARE_MEMBER(int, tr_version)                                          \
     X_DECLARE_MEMBER(float, uv_scroll_tick)                                    \
     X_DECLARE_MEMBER(int, supersampling_factor)                                \
-    X_DECLARE_MEMBER(float, _pad, [1])
+    X_DECLARE_MEMBER(float, surface_relief)
 
 #pragma pack(push, 4)
 typedef struct {
@@ -182,6 +182,7 @@ void Output_Uniforms_UploadGeneral(const OUTPUT_UNIFORMS *const uniforms)
         .tr_version = g_TRVersion,
         .uv_scroll_tick = Output_GetUVScrollTick(),
         .supersampling_factor = Viewport_GetSupersamplingFactor(),
+        .surface_relief = g_Config.rendering.surface_relief,
         .viewport_size = {
             (float)Viewport_GetWidth(VIEWPORT_GAME),
             (float)Viewport_GetHeight(VIEWPORT_GAME),

@@ -1,0 +1,27 @@
+{
+    "name_gs": "dynamic/config_presets/android_quality",
+    "config": {
+        "rendering.fps": 120,
+        "rendering.enable_vsync": true,
+        "rendering.upscaling_factor": 1,
+        "rendering.supersampling_factor": 1,
+        "rendering.multisampling_factor": 4,
+        "rendering.texture_filter": "bilinear",
+        "rendering.anisotropy_filter": 16,
+        "rendering.surface_relief": 30,
+        "rendering.enable_lighting": true,
+        "visuals.enable_fire_lighting": true,
+        "visuals.enable_gun_lighting": true,
+        "visuals.enable_static_lighting": true,
+        "visuals.shadow_type": "sprite",
+        "visuals.enable_reflections": true,
+        "visuals.enable_droplets": true,
+        "visuals.water_tint_mode": "responsive",
+        "visuals.enable_weather": true,
+        "visuals.enable_skybox": true,
+        "visuals.enable_spherical_fog": true,
+        "visuals.fog_start": 8,
+        "visuals.fog_end": 15,
+        "visuals.fog_color": "1a1a1a"
+    }
+}

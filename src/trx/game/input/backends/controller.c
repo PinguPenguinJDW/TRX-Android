@@ -160,8 +160,8 @@ static const char *M_GetButtonName(const SDL_GameControllerButton button)
         case SDL_CONTROLLER_BUTTON_B:             return M_ICON_CIRCLE;
         case SDL_CONTROLLER_BUTTON_X:             return M_ICON_SQUARE;
         case SDL_CONTROLLER_BUTTON_Y:             return M_ICON_TRIANGLE;
-        case SDL_CONTROLLER_BUTTON_BACK:          return M_NAME_PS_OPTIONS;
-        case SDL_CONTROLLER_BUTTON_START:         return M_NAME_PS_SHARE;
+        case SDL_CONTROLLER_BUTTON_BACK:          return M_NAME_PS_SHARE;
+        case SDL_CONTROLLER_BUTTON_START:         return M_NAME_PS_OPTIONS;
         case SDL_CONTROLLER_BUTTON_LEFTSTICK:     return M_NAME_L_STICK;
         case SDL_CONTROLLER_BUTTON_RIGHTSTICK:    return M_NAME_R_STICK;
         case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:  return M_ICON_L1;
@@ -545,7 +545,12 @@ static void M_HandleBuiltInDefaults(void)
         M_GetBuiltInLayout(INPUT_ROLE_USE_FLARE)->bind =
             (CONTROLLER_BINDING) { .key_count = 2, .keys = { r1, select } };
     }
-    if (g_TRVersion >= 3) {
+#ifdef __ANDROID__
+    const bool bind_crouch_and_sprint = true;
+#else
+    const bool bind_crouch_and_sprint = g_TRVersion >= 3;
+#endif
+    if (bind_crouch_and_sprint) {
         M_GetBuiltInLayout(INPUT_ROLE_SPRINT)->bind =
             (CONTROLLER_BINDING) { .key_count = 1, .keys = { r2 } };
         M_GetBuiltInLayout(INPUT_ROLE_CROUCH)->bind =
@@ -574,6 +579,26 @@ static void M_Init(void)
         const BUILTIN_CONTROLLER_LAYOUT *const builtin = &m_BuiltinLayout[i];
         m_Layout[INPUT_LAYOUT_DEFAULT][builtin->role].slots[0] = builtin->bind;
     }
+#ifdef __ANDROID__
+    CONTROLLER_ROLE_BINDING *const layout = m_Layout[INPUT_LAYOUT_DEFAULT];
+    const CONTROLLER_MAP l3 = { .bind.button = SDL_CONTROLLER_BUTTON_LEFTSTICK };
+    const CONTROLLER_MAP r3 = { .bind.button = SDL_CONTROLLER_BUTTON_RIGHTSTICK };
+    const CONTROLLER_MAP start = { .bind.button = SDL_CONTROLLER_BUTTON_START };
+    layout[INPUT_ROLE_FPS].slots[0] =
+        (CONTROLLER_BINDING) { .key_count = 2, .keys = { l3, r3 } };
+    layout[INPUT_ROLE_SCREENSHOT].slots[0] =
+        (CONTROLLER_BINDING) { .key_count = 2, .keys = { l3, start } };
+    const INPUT_ROLE directions[] = {
+        INPUT_ROLE_UP, INPUT_ROLE_DOWN, INPUT_ROLE_LEFT, INPUT_ROLE_RIGHT
+    };
+    for (int32_t i = 0; i < 4; i++) {
+        const SDL_GameControllerAxis axis =
+            i < 2 ? SDL_CONTROLLER_AXIS_LEFTY : SDL_CONTROLLER_AXIS_LEFTX;
+        layout[directions[i]].slots[1] = (CONTROLLER_BINDING) {
+            .key_count = 1, .keys = { { BT_AXIS, { .axis = axis }, i % 2 ? 1 : -1 } }
+        };
+    }
+#endif
     M_CheckConflicts(INPUT_LAYOUT_DEFAULT);
 
     for (int32_t layout = INPUT_LAYOUT_CUSTOM_1;

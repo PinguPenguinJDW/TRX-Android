@@ -243,6 +243,9 @@ void Output_ApplyRenderSettings(void)
         return;
     }
 
+#ifdef __ANDROID__
+    TRX_GL_ES_SetFrameRate(g_Config.rendering.fps);
+#endif
     TRX_GL_Context_SetVSync(g_Config.rendering.enable_vsync);
     TRX_GL_Context_SetDisplayFilter(g_Config.rendering.upscaling_filter);
     TRX_GL_Context_SetMultisamplingFactor(

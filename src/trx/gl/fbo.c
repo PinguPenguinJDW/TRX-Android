@@ -15,9 +15,13 @@
 
 static int32_t M_ClampSamples(const int32_t samples)
 {
+#ifdef __ANDROID__
+    return TRX_GL_ES_ClampSamples(samples);
+#else
     GLint max_samples = 1;
     glGetIntegerv(GL_MAX_SAMPLES, &max_samples);
     return MAX(1, MIN(samples, (int32_t)max_samples));
+#endif
 }
 
 void TRX_GL_FBO_Init(

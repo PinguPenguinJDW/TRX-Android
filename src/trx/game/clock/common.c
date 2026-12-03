@@ -220,6 +220,19 @@ int32_t Clock_WaitTick(void)
     return frames;
 }
 
+void Clock_WaitRenderFrame(CLOCK_FRAME *const frame)
+{
+    const int32_t slots = Clock_GetCurrentFPS() / LOGIC_FPS;
+    const int32_t first = frame->next_slot % slots;
+    const int32_t end = first + Clock_WaitTick();
+    // Update game state at the beginning of each 30 Hz interval, then draw
+    // between the previous and current states. Count slots missed by the GPU.
+    frame->ticks = (end - 1) / slots + (first == 0);
+    frame->fraction = (double)((end - 1) % slots + 1) / slots;
+    frame->completed_tick = end >= slots;
+    frame->next_slot = end % slots;
+}
+
 double Clock_GetRealTime(void)
 {
     return M_GetHighPrecisionCounter();

@@ -5,9 +5,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
+import android.os.Process;
+import android.os.SystemClock;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
+import android.util.SparseIntArray;
+import android.view.KeyEvent;
 
 import org.libsdl.app.SDLActivity;
 
@@ -16,14 +20,17 @@ import java.io.IOException;
 
 public final class TrxActivity extends SDLActivity {
     private static final String TAG = "TRX";
+    private static final int LEFT_SHOULDER = 1;
+    private static final int RIGHT_SHOULDER = 2;
+
+    private final SparseIntArray shoulders = new SparseIntArray();
+    private int interceptedStartDevice = Integer.MIN_VALUE;
+    private TrxChoiceDialog returnDialog;
 
     @Override
     public void loadLibraries() {
         super.loadLibraries();
-        File root = getExternalFilesDir(null);
-        if (root == null) {
-            root = getFilesDir();
-        }
+        File root = TrxGame.storage(this);
         try {
             TrxAssets.install(getAssets(), root);
             Os.setenv("TRX_DIR", root.getAbsolutePath(), true);
@@ -33,19 +40,22 @@ public final class TrxActivity extends SDLActivity {
             throw new IllegalStateException("Could not prepare the TRX game directory: " + root,
                     exception);
         }
-        if (!hasCaves(root)) {
-            File levels = new File(root, "games/tr1/levels");
-            levels.mkdirs();
-            String message = "Copy the .PHD files from your original Tomb Raider I DATA folder to "
-                    + levels.getAbsolutePath() + " and reopen TRX.";
-            Log.w(TAG, message);
-            throw new IllegalStateException(message);
-        }
     }
 
     @Override
     protected String[] getArguments() {
-        return new String[] {"--mod", "tr1", "--level", "1"};
+        TrxGame game = TrxGame.fromId(getIntent().getStringExtra(TrxGame.EXTRA));
+        return new String[] {"--mod", game.id};
+    }
+
+    private int gameRefreshRate;
+
+    // Invoked by the SDL thread after the engine reads its graphics settings.
+    public void setGameRefreshRate(int fps) {
+        runOnUiThread(() -> {
+            gameRefreshRate = fps;
+            TrxDisplay.apply(this, fps);
+        });
     }
 
     @Override
@@ -62,15 +72,70 @@ public final class TrxActivity extends SDLActivity {
         return super.registerReceiver(receiver, filter);
     }
 
-    private static boolean hasCaves(File root) {
-        File[] locations = {new File(root, "games/tr1/levels"), new File(root, "data"), root};
-        for (File location : locations) {
-            File[] matching = location.listFiles((directory, name) ->
-                    name.equalsIgnoreCase("level1.phd"));
-            if (matching != null && matching.length > 0 && matching[0].isFile()) {
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        int device = event.getDeviceId();
+        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        int held = shoulders.get(device);
+        if (key == KeyEvent.KEYCODE_BUTTON_L1 || key == KeyEvent.KEYCODE_BUTTON_R1) {
+            int shoulder = key == KeyEvent.KEYCODE_BUTTON_L1 ? LEFT_SHOULDER : RIGHT_SHOULDER;
+            shoulders.put(device, down ? held | shoulder : held & ~shoulder);
+        }
+        if (key == KeyEvent.KEYCODE_BUTTON_START) {
+            if (device == interceptedStartDevice) {
+                if (!down) {
+                    interceptedStartDevice = Integer.MIN_VALUE;
+                }
+                return true;
+            }
+            if (down && event.getRepeatCount() == 0 && held == (LEFT_SHOULDER | RIGHT_SHOULDER)) {
+                releaseShoulder(event, KeyEvent.KEYCODE_BUTTON_L1);
+                releaseShoulder(event, KeyEvent.KEYCODE_BUTTON_R1);
+                interceptedStartDevice = device;
+                confirmReturn();
                 return true;
             }
         }
-        return false;
+        return super.dispatchKeyEvent(event);
+    }
+
+    private void releaseShoulder(KeyEvent source, int key) {
+        long now = SystemClock.uptimeMillis();
+        super.dispatchKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, key, 0,
+                source.getMetaState(), source.getDeviceId(), 0, 0, source.getSource()));
+    }
+
+    private void confirmReturn() {
+        if (isFinishing() || isDestroyed() || (returnDialog != null && returnDialog.isShowing())) {
+            return;
+        }
+        returnDialog = new TrxChoiceDialog(this, "Return to Game Selector?",
+                "Progress since your last save will be lost.", "Stay", "Return", this::finish);
+        returnDialog.show();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && gameRefreshRate > 0) {
+            TrxDisplay.apply(this, gameRefreshRate);
+        }
+        if (!hasFocus) {
+            shoulders.clear();
+            interceptedStartDevice = Integer.MIN_VALUE;
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (returnDialog != null) {
+            returnDialog.dismiss();
+        }
+        super.onDestroy();
+        if (isFinishing()) {
+            // SDL and the engine have process-wide state. The selector stays in its own process.
+            Process.killProcess(Process.myPid());
+        }
     }
 }

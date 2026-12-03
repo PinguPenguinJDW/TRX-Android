@@ -217,6 +217,7 @@ static RESULT M_Play(const char *const file_name)
     bool is_pause_shown = false;
     bool paused = false;
     bool exiting = false;
+    CLOCK_FRAME pacing = {};
 
     // A skip key held down from before the film skips nothing, and does not
     // repeat into a skip, until it is pressed again.
@@ -232,7 +233,7 @@ static RESULT M_Play(const char *const file_name)
         // the screen redraws. Waiting for each frame keeps the pause screen,
         // which counts its fades in ticks, at the speed of the game.
         if (paused) {
-            Clock_WaitTick();
+            Clock_WaitRenderFrame(&pacing);
         }
         Shell_ProcessEvents();
 
@@ -267,9 +268,15 @@ static RESULT M_Play(const char *const file_name)
             Video_SetPaused(video, should_pause);
             IGNORE(Audio_Stream_SetPaused(audio_id, should_pause));
             paused = should_pause;
+            if (paused) {
+                Clock_SyncTick();
+                pacing = (CLOCK_FRAME) { .ticks = 1, .fraction = 1.0 };
+            }
         }
 
-        LUA_Tick();
+        for (int32_t i = 0; i < (paused ? pacing.ticks : 1); i++) {
+            LUA_Tick();
+        }
 
         IGNORE(Audio_Stream_SetVolume(audio_id, M_GetAudioVolume()));
         const double audio_ts = Audio_Stream_GetTimestamp(audio_id);
@@ -279,15 +286,8 @@ static RESULT M_Play(const char *const file_name)
 
         Video_PumpEvents(video);
 
-        // At 60 FPS a tick lasts two frames, as it does in play, so the pause
-        // screen draws a frame between two ticks before the next one.
         if (paused) {
-            if (Clock_GetCurrentFPS() == 60) {
-                Interpolation_SetUIRate(0.5);
-                M_RedrawFrame(&render_ctx);
-                Clock_WaitTick();
-            }
-            Interpolation_SetUIRate(1.0);
+            Interpolation_SetUIRate(pacing.fraction);
             M_RedrawFrame(&render_ctx);
         }
     }
@@ -295,16 +295,15 @@ static RESULT M_Play(const char *const file_name)
     // The executor waits on the exit fade for a phase, and an FMV draws its own
     // frames, so it runs the fade here rather than leaving the game to close on
     // the last frame of the video.
+    Clock_SyncTick();
+    pacing = (CLOCK_FRAME) {};
     while (exiting && PhaseExecutor_BeginExit()) {
-        Clock_WaitTick();
+        Clock_WaitRenderFrame(&pacing);
         Shell_ProcessEvents();
-        LUA_Tick();
-        if (Clock_GetCurrentFPS() == 60) {
-            Interpolation_SetUIRate(0.5);
-            M_RedrawFrame(&render_ctx);
-            Clock_WaitTick();
+        for (int32_t i = 0; i < pacing.ticks; i++) {
+            LUA_Tick();
         }
-        Interpolation_SetUIRate(1.0);
+        Interpolation_SetUIRate(pacing.fraction);
         M_RedrawFrame(&render_ctx);
     }
 

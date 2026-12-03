@@ -59,6 +59,7 @@ layout(std140) uniform Globals {
     int uTRVersion;
     float uUVScrollTick;
     int uSupersamplingFactor;
+    float uSurfaceRelief;
 };
 
 layout(std140) uniform Matrices {

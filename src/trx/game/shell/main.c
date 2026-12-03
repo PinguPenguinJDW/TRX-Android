@@ -88,6 +88,6 @@ int main(int argc, char *argv[])
         }
     } while (restart);
 
-    Shell_Terminate(exit_code);
+    Shell_CloseSystem();
     return exit_code;
 }

@@ -4,6 +4,7 @@
 #include <trx/core/utils.h>
 #include <trx/debug.h>
 #include <trx/game/camera.h>
+#include <trx/game/clock/const.h>
 #include <trx/game/camera/flyby_mode.h>
 #include <trx/game/effects.h>
 #include <trx/game/game/state.h>
@@ -445,7 +446,7 @@ bool Interpolation_IsEnabled(void)
 
 bool Interpolation_IsActive(void)
 {
-    return m_IsEnabled && M_GetFPS() == 60 && !Shell_IsExiting();
+    return m_IsEnabled && M_GetFPS() > LOGIC_FPS && !Shell_IsExiting();
 }
 
 double Interpolation_GetWorldRate(void)

@@ -212,6 +212,7 @@ local HANDLERS = {
   ["gameplay.enemy_health_scale"] = { slow = 5, fast = 25 },
   ["gameplay.maximum_save_slots"] = { slow = 1, fast = 10 },
   ["gameplay.maximum_quick_save_slots"] = { slow = 1, fast = 10 },
+  ["rendering.surface_relief"] = { slow = 5, fast = 10 },
   ["rendering.fps"] = { slow = 30, fast = 30 },
   ["rendering.anisotropy_filter"] = { slow = 10, fast = 100 },
   ["visuals.game_brightness"] = { slow = 1, fast = 5 },

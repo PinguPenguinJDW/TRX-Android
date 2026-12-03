@@ -1150,9 +1150,9 @@ static bool M_DrawSprite(
 static void M_StageShadow(const float fog_fade)
 {
     M_PRIV *const p = &m_Priv;
-    OUTPUT_MESH *const mesh = g_Config.visuals.shadow_type == SHADOW_TYPE_CIRCLE
-        ? p->mesh_high
-        : p->mesh_low;
+    OUTPUT_MESH *const mesh = g_Config.visuals.shadow_type == SHADOW_TYPE_OCTAGON
+        ? p->mesh_low
+        : p->mesh_high;
     MATRIX cwmatrix = *g_MatrixPtr;
     MATRIX wmatrix = *g_WMatrixPtr;
     Output_ApplyMirror(&cwmatrix, &wmatrix);

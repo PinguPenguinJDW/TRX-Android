@@ -92,20 +92,11 @@ static GF_COMMAND M_HandleOverride(const PHASE *const phase)
     return (GF_COMMAND) { .action = GF_NOOP };
 }
 
-// Reports whether a frame is drawn between two ticks. Unlike
-// Interpolation_IsActive, this stays true while the game exits, so that a
-// tick of the exit fade lasts as long as a tick of play.
-static bool M_HasHalfFrames(void)
+static void M_SetRenderTime(const double fraction)
 {
-    return Interpolation_IsEnabled() && Clock_GetCurrentFPS() == 60;
-}
-
-// Keeps the world on its last tick while the game exits, because no tick
-// moves it on and a half frame would show it between two positions.
-static void M_SetHalfFrameRate(void)
-{
-    Interpolation_SetRate(m_Exiting ? 1.0 : 0.5);
-    Interpolation_SetUIRate(0.5);
+    Interpolation_SetRate(m_Exiting || !Interpolation_IsEnabled() ? 1.0 : fraction);
+    Interpolation_SetUIRate(fraction);
+    Output_SetTime(m_CurrentFrame - 1 + fraction);
 }
 
 static void M_DrawHeldScreen(void)
@@ -157,9 +148,10 @@ static GF_COMMAND M_ChangeScreen(const PHASE *const phase)
     // Starts the clock from the change, so that the time the last screen took
     // to end, such as to load a level, does not run as ticks of the fade.
     Clock_SyncTick();
+    CLOCK_FRAME pacing = {};
     while (LUA_UI_IsHoldingScreen()) {
-        const int32_t nframes = Clock_WaitTick();
-        for (int32_t frame = 0; frame < nframes; frame++) {
+        Clock_WaitRenderFrame(&pacing);
+        for (int32_t frame = 0; frame < pacing.ticks; frame++) {
             m_CurrentFrame++;
 
             Shell_ProcessEvents();
@@ -186,17 +178,7 @@ static GF_COMMAND M_ChangeScreen(const PHASE *const phase)
             break;
         }
 
-        // Draws the frame between two ticks as the main loop does, so that a
-        // tick lasts as long here as in a phase.
-        if (M_HasHalfFrames()) {
-            M_SetHalfFrameRate();
-            Output_SetTime(m_CurrentFrame - 0.5f);
-            M_DrawHeldScreen();
-            Clock_WaitTick();
-        }
-
-        Interpolation_SetRate(1.0f);
-        Output_SetTime(m_CurrentFrame);
+        M_SetRenderTime(pacing.fraction);
         M_DrawHeldScreen();
     }
 
@@ -419,10 +401,11 @@ GF_COMMAND PhaseExecutor_Run(PHASE *const phase)
         M_WarmUp(phase);
     }
 
+    CLOCK_FRAME pacing = {};
     while (true) {
-        int32_t nframes = Clock_WaitTick();
+        Clock_WaitRenderFrame(&pacing);
         int32_t frame = 0;
-        while (true) {
+        while (frame < pacing.ticks) {
             const PHASE_CONTROL control = M_Control(phase);
             if (control.action == PHASE_ACTION_END
                 || control.action == PHASE_ACTION_END_FAST) {
@@ -441,21 +424,10 @@ GF_COMMAND PhaseExecutor_Run(PHASE *const phase)
             }
 
             frame++;
-            if (frame >= nframes) {
-                break;
-            }
         }
 
-        if (!Shell_ShouldPauseForFocusLoss() && M_HasHalfFrames()) {
-            M_SetHalfFrameRate();
-            Output_SetTime(m_CurrentFrame - 0.5f);
-            M_Draw(phase);
-            Clock_WaitTick();
-        }
-
-        Interpolation_SetRate(1.0);
-        Output_SetTime(m_CurrentFrame);
-        Output_SetControlFrame(true);
+        M_SetRenderTime(Shell_ShouldPauseForFocusLoss() ? 1.0 : pacing.fraction);
+        Output_SetControlFrame(pacing.completed_tick);
         M_Draw(phase);
         Output_SetControlFrame(false);
     }

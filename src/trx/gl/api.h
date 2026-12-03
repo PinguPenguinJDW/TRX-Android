@@ -17,6 +17,8 @@
     #define glMapBuffer TRX_GL_ES_MapBuffer
 
 void TRX_GL_ES_Init(void);
+void TRX_GL_ES_SetFrameRate(int fps);
+int TRX_GL_ES_ClampSamples(int samples);
 bool TRX_GL_HasAnisotropy(void);
 bool TRX_GL_ES_HasTimerQueries(void);
 void TRX_GL_ES_GetQueryObjectui64v(GLuint query, GLenum pname, GLuint64 *value);

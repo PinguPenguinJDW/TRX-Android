@@ -1724,6 +1724,10 @@
             "title": "Supersampling",
             "description": "Renders the game at a multiple of its resolution and averages it back down, which smooths jagged edges. Higher factors cost the graphics card several times more work.",
         },
+        "rendering.surface_relief": {
+            "title": "Surface relief",
+            "description": "Adds surface detail by treating the brightness of each texture as height. Set to zero for the original lighting.",
+        },
         "rendering.texture_filter": {
             "title": "Texture filter",
             "description": "Switches between smooth and pixel ingame textures.",

@@ -20,6 +20,16 @@ void Clock_EnableFixedFPS(int32_t fps);
 void Clock_SyncTick(void);
 int32_t Clock_WaitTick(void);
 
+// A phase owns a cursor so a nested phase can keep its own pacing.
+typedef struct {
+    int32_t next_slot;
+    int32_t ticks;
+    double fraction;
+    bool completed_tick;
+} CLOCK_FRAME;
+
+void Clock_WaitRenderFrame(CLOCK_FRAME *frame);
+
 size_t Clock_GetDateTime(char *buffer, size_t size);
 
 int32_t Clock_GetFrameAdvance(void);

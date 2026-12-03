@@ -69,7 +69,7 @@ const char *Shell_GetCacheDir(void)
     return GamePath_Get(GAME_PATH_CACHE_DIR);
 }
 
-void Shell_Terminate(int32_t exit_code)
+void Shell_CloseSystem(void)
 {
     Shell_Shutdown();
 
@@ -86,6 +86,11 @@ void Shell_Terminate(int32_t exit_code)
     } else {
         SDL_Quit();
     }
+}
+
+void Shell_Terminate(int32_t exit_code)
+{
+    Shell_CloseSystem();
     exit(exit_code);
 }
 

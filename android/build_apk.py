@@ -20,9 +20,11 @@ SHIP = Path("data/trx/ship")
 SDL_JAVA = (
     BUILD / "deps/SDL-release-2.32.10/android-project/app/src/main/java"
 )
-IMAGE_URL = "https://lostartefacts.dev/aux/trx/tr1.zip"
-IMAGE_SHA256 = "12b24e43affe2d0bf0b22d4af8012f6221cadc800ad778977bc3d886c109cc00"
-IMAGE_CACHE = BUILD / "tmp" / "tr1.zip"
+GAME_PACKS = {
+    "tr1": "12b24e43affe2d0bf0b22d4af8012f6221cadc800ad778977bc3d886c109cc00",
+    "tr2": "b2218b185459ccba8d64a09588ed406000441ad2745435750bbff4a4f7bb19d0",
+    "tr3": "f004bc1aad160ef7893c7a71e33f7f82a007195351411d94b129de4a6ef63f0c",
+}
 MIN_SDK = "24"
 TARGET_SDK = "34"
 
@@ -59,36 +61,46 @@ def file_sha256(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def get_image_archive(workspace):
-    if not IMAGE_CACHE.is_file():
-        download = workspace / "tr1.zip"
-        print(f"Downloading TR1 images from {IMAGE_URL}", flush=True)
-        with urlopen(IMAGE_URL, timeout=60) as response, download.open("wb") as output:
+def get_game_archive(workspace, game, expected_hash):
+    cache = BUILD / "tmp" / f"{game}.zip"
+    if not cache.is_file():
+        download = workspace / f"{game}.zip"
+        url = f"https://lostartefacts.dev/aux/trx/{game}.zip"
+        print(f"Downloading {game} assets from {url}", flush=True)
+        with urlopen(url, timeout=60) as response, download.open("wb") as output:
             shutil.copyfileobj(response, output)
-        if file_sha256(download) != IMAGE_SHA256:
-            raise SystemExit("The TR1 image download did not match its expected SHA-256.")
-        IMAGE_CACHE.parent.mkdir(parents=True, exist_ok=True)
-        download.replace(IMAGE_CACHE)
-    if file_sha256(IMAGE_CACHE) != IMAGE_SHA256:
-        raise SystemExit(f"The TR1 image archive has an unexpected SHA-256: {IMAGE_CACHE}")
-    return IMAGE_CACHE
+        if file_sha256(download) != expected_hash:
+            raise SystemExit(f"The {game} download did not match its expected SHA-256.")
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        download.replace(cache)
+    if file_sha256(cache) != expected_hash:
+        raise SystemExit(f"The {game} archive has an unexpected SHA-256: {cache}")
+    return cache
 
 
 def create_asset_bundle(workspace):
     bundle = workspace / "trx-assets.zip"
-    image_archive = get_image_archive(workspace)
-    scopes = ["cfg", "games/tr1", "modules", "scripts"]
+    scopes = ["cfg", "modules", "scripts", *(f"games/{game}" for game in GAME_PACKS)]
     files = subprocess.check_output(
         ["git", "-C", ROOT, "ls-files", "-z", "--", *[(SHIP / scope).as_posix() for scope in scopes]]
     )
     tracked = [Path(name) for name in files.decode("utf-8").split("\0") if name]
     assets = {source.relative_to(SHIP).as_posix(): (ROOT / source).read_bytes() for source in tracked}
-    with ZipFile(image_archive) as images:
-        for name in images.namelist():
-            path = PurePosixPath(name)
-            if path.parent == PurePosixPath("games/tr1/images") and path.suffix == ".webp":
-                if name not in assets:
-                    assets[name] = images.read(name)
+    for game, expected_hash in GAME_PACKS.items():
+        with ZipFile(get_game_archive(workspace, game, expected_hash)) as pack:
+            for name in pack.namelist():
+                path = PurePosixPath(name)
+                is_picture = path.parent == PurePosixPath("games", game, "images") and path.suffix == ".webp"
+                if name not in assets and (is_picture or name == "games/tr2/music/57.mp3"):
+                    assets[name] = pack.read(name)
+
+    overlay = ANDROID / "assets"
+    for source in sorted(overlay.rglob("*")):
+        if source.is_file():
+            name = source.relative_to(overlay).as_posix()
+            if name in assets:
+                raise ValueError(f"Android asset would shadow upstream: {name}")
+            assets[name] = source.read_bytes()
 
     manifest = workspace / "trx-assets.manifest"
     with ZipFile(bundle, "w") as finished, manifest.open("w", encoding="utf-8", newline="\n") as index:

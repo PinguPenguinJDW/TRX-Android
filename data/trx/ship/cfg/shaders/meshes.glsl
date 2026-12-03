@@ -815,7 +815,24 @@ void main(void) {
         if ((gIn.flags & VERT_TEX_WRAP) == 0u) {
             texCoords.xy = clampTexAtlas(texCoords.xy, gIn.atlasSize);
         }
-        texColor *= texture(uTexAtlas, texCoords);
+        vec4 surface = texture(uTexAtlas, texCoords);
+        if (uSurfaceRelief > 0.0 && uLightingEnabled != 0
+            && (gIn.flags & (VERT_BILLBOARD | VERT_ABS_SPRITE | VERT_NO_LIGHTING | VERT_ADDITIVE)) == 0u) {
+            // Interpret the artwork's luminance as a local height field.
+            // Clamp both taps to the face so atlas neighbours cannot cast detail onto it.
+            vec2 stepUV = 1.0 / vec2(textureSize(uTexAtlas, 0).xy);
+            vec2 east = clampTexAtlas(texCoords.xy + vec2(stepUV.x, 0.0), gIn.atlasSize);
+            vec2 south = clampTexAtlas(texCoords.xy + vec2(0.0, stepUV.y), gIn.atlasSize);
+            const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+            vec4 sampleX = texture(uTexAtlas, vec3(east, texCoords.z));
+            vec4 sampleY = texture(uTexAtlas, vec3(south, texCoords.z));
+            vec2 slope = vec2(dot(sampleX.rgb - surface.rgb, luma) * sampleX.a,
+                              dot(sampleY.rgb - surface.rgb, luma) * sampleY.a);
+            vec3 detailNormal = normalize(vec3(-slope * uSurfaceRelief * 3.0, 1.0));
+            // A flat surface has a gain of one, preserving the room's baked lighting.
+            surface.rgb *= clamp(dot(detailNormal, vec3(-0.55, -0.55, 1.0)), 0.55, 1.45);
+        }
+        texColor *= surface;
     } else {
         texColor.rgb *= texColor.a;
     }

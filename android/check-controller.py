@@ -48,7 +48,8 @@ def main():
 
     def capture(name):
         windows = shell("dumpsys", "window")
-        if not any("mCurrentFocus=" in line and PACKAGE in line for line in windows.splitlines()):
+        if not any("mCurrentFocus=" in line and PACKAGE in line and "TrxActivity" in line
+                   for line in windows.splitlines()):
             raise SystemExit("Bring TRX to the foreground and launch Caves before running this check.")
         with (args.output / (name + ".png")).open("wb") as fp:
             subprocess.run([*adb, "exec-out", "screencap", "-p"], stdout=fp, check=True)
@@ -68,6 +69,13 @@ def main():
             event(1, code, 1)
             time.sleep(0.15)
             event(1, code, 0)
+
+        def stick_chord(code):
+            event(1, 317, 1)
+            time.sleep(0.12)
+            press(code)
+            time.sleep(0.12)
+            event(1, 317, 0)
 
         try:
             send(register())
@@ -98,11 +106,19 @@ def main():
             press(305)  # B / Circle closes inventory
             time.sleep(1)
             capture("07-back-in-caves")
+            stick_chord(318)  # L3 + R3 toggles the FPS display
+            time.sleep(1)
+            capture("08-fps-toggle")
+            stick_chord(318)
+            time.sleep(0.3)
+            stick_chord(315)  # L3 + Start takes the engine's own screenshot
+            time.sleep(1)
+            capture("09-after-game-screenshot")
         finally:
             device.stdin.close()
     if device.returncode:
         raise SystemExit(f"Android uinput exited with {device.returncode}.")
-    print(f"Inspect {args.output} for movement, jump, pause, resume and inventory.")
+    print(f"Inspect {args.output} for movement, jump, pause, inventory and shortcuts.")
 
 
 if __name__ == "__main__":

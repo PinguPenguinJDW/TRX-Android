@@ -1,6 +1,6 @@
 # TRX on Android
 
-This fork starts Tomb Raider I directly in Caves using the upstream `tr1` gameflow, its original gamepad bindings, and your PC game data. The test target is an ARM64 phone with OpenGL ES 3.2 and Android API 24 or newer.
+Open **TRX** to choose Tomb Raider I, II or III. Each selection opens that game's title and passport. The target is an ARM64 phone with OpenGL ES 3.2 and Android API 24 or newer.
 
 ## Build on Windows
 
@@ -10,7 +10,7 @@ Install Git, Python 3.12+, a JDK (tested with 21), and the following Android SDK
 - Platform-tools for ADB
 - NDK 27.0.12077973 and SDK CMake 3.22.1
 
-Run this command from the repository root in PowerShell. It builds and verifies the native libraries, then packages and signs the APK. The first build downloads pinned native dependencies and the official TR1 image pack. Downloaded files, native objects, and the APK live under `build/android/`.
+Run this command from the repository root in PowerShell. It builds and verifies the native libraries, then packages and signs the APK. The first build downloads pinned native dependencies and official TRX support packs for all three games. Downloaded files, native objects, and the APK live under `build/android/`.
 
 ```powershell
 python android/build_apk.py
@@ -22,36 +22,53 @@ For an APK-only change or to package libraries already staged from this checkout
 python android/build_apk.py --jni-libs build/android/jniLibs --output build/android/TRX-Android-diagnostic.apk
 ```
 
-## Install and start Caves
+## Install the collection
 
 These commands use a USB-debugging device selected by ADB. Set `ANDROID_SERIAL` if more than one is attached. The first launch creates the game's storage directory and shows where to put the original files.
 
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 & $adb install -r build/android/TRX-Android-debug.apk
-& $adb shell am start -n dev.lostartefacts.trx.debug/dev.lostartefacts.trx.TrxActivity
+& $adb shell am start -n dev.lostartefacts.trx.debug/dev.lostartefacts.trx.LauncherActivity
 ```
 
-If the phone already holds the OpenLara PC data layout from our earlier port, run the following. The helper copies the original level files and available numbered music tracks into TRX's own directory. The upstream gameflow validates all levels on startup, including the gym and cutscenes.
+If the phone already holds the previous OpenLara collection, run the following. The helper copies levels, cutscenes, movies, sound banks and available music for each installed game. Source directories and saves are separate from TRX. TRX validates every level named by the gameflow at startup.
 
 ```powershell
 & $adb push android/provision-openlara.sh /data/local/tmp/trx-provision-openlara.sh
 & $adb shell sh /data/local/tmp/trx-provision-openlara.sh
-& $adb shell am start -S -n dev.lostartefacts.trx.debug/dev.lostartefacts.trx.TrxActivity
+& $adb shell am start -S -n dev.lostartefacts.trx.debug/dev.lostartefacts.trx.LauncherActivity
 ```
 
-For a fresh device, copy every `.PHD` from your original PC `DATA` directory into `/sdcard/Android/data/dev.lostartefacts.trx.debug/files/games/tr1/levels/`. Use the lowercase filenames from the gameflow where possible. Optional numbered music files go in the sibling `music/` directory using names such as `track57.ogg`. This test setup goes straight to gameplay and skips missing intro movies. Open **TRX Debug** to play.
+For a fresh device, the root is `/sdcard/Android/data/dev.lostartefacts.trx.debug/files/`. Follow the [upstream PC file mapping](../docs/trx/INSTALLING.md#manually-copying-original-game-files) under `games/tr1`, `games/tr2` and `games/tr3`. TR1 uses `.PHD` levels. TR2 and TR3 use `.TR2` levels and `main.sfx`. Copy each game's original movies into its own `fmv/` directory. TR3 uses its own `cuts/` and `audio/cdaudio.wad`. TR1 numbered music uses names such as `track57.ogg`. For TR2 PC data without CD audio, the upstream installer offers a [TR2 music pack](https://lostartefacts.dev/aux/trx/tr2-music.zip) that extracts under the same root.
+
+The selector uses the packaged title artwork or, when present, `launcher/tr1.jpg`, `tr2.jpg` and `tr3.jpg` from the previous launcher. Its bitmap font uses `launcher/classic-font.png` and `launcher/classic-font.json`. Copy these five files from the earlier project's `launcher-art` directory to reproduce its appearance. The music switch controls the selector's TR1 title theme.
+
+Open inventory and select the passport to save or load. TRX writes its own slots under `saves/tr1`, `saves/tr2` and `saves/tr3`. Use the same APK signature and `adb install -r` to keep these slots across builds.
 
 | Action | PlayStation | Xbox |
 | --- | --- | --- |
-| Move and turn | D-pad | D-pad |
+| Move and turn | D-pad or left stick | D-pad or left stick |
 | Action / confirm | Cross | A |
 | Jump | Square | X |
 | Roll / back | Circle | B |
 | Draw weapons | Triangle | Y |
 | Walk | R1 | RB |
+| Look | L1 | LB |
 | Inventory | Share / Create | View |
 | Pause / resume | Options | Menu |
+| Crouch / sprint when available | L2 / R2 | LT / RT |
+| Toggle frame-rate counter | L3 + R3 | Left stick click + right stick click |
+| Save screenshot | L3 + Options | Left stick click + Menu |
+| Return to game selector | Hold L1 + R1 and press Options | Hold LB + RB and press Menu |
+
+In the selector, press Triangle or Y to toggle the title music. The touchscreen also works for selection and play.
+
+## Graphics
+
+Each game applies the Android enhanced graphics preset on first launch to settings that still have their default values. It requests full internal resolution, 4× MSAA, up to 16× anisotropic filtering, 30% surface relief and a 120 FPS target with VSync. The display and GPU determine the resulting refresh rate and frame rate. Game logic advances at 30 ticks per second. The profile also enables TRX's lighting, water effects, reflections and sprite shadows.
+
+Use the in-game graphics settings to change frame rate, multisampling, filtering or surface relief. A relief setting of 0% restores the original flat shading on textured surfaces. The Android preset is available in the presets menu to reapply later.
 
 ## Take an upstream update
 
@@ -67,7 +84,7 @@ git merge upstream/develop
 python android/build_apk.py
 ```
 
-The native build reads the C and Lua lists in `src/meson.build` and runs the upstream generators. If upstream restructures that manifest, changes dependencies, or changes the desktop GL API or shaders, review the Android adapter during the merge. The APK packager reads the checkout's tracked TR1 and shared runtime assets. Its Android version name comes from `git describe --tags --match 'trx-*' --always`. Updates use the same Android package and signing key, so `adb install -r` upgrades the existing installation and retains imported levels, settings and saves. Keep the generated debug keystore for subsequent test builds.
+The native build reads the C and Lua lists in `src/meson.build` and runs the upstream generators. If upstream restructures that manifest, changes dependencies, or changes the desktop GL API or shaders, review the Android adapter during the merge. The APK packager reads the checkout's tracked TR1–III and shared runtime assets, then adds Android-specific assets from `android/assets/`. Its Android version name comes from `git describe --tags --match 'trx-*' --always`. Keep the generated debug keystore for subsequent test builds.
 
 After installing an update, launch Caves, check that Lara and the room render, move and jump, open inventory, pause and resume. Background the app and return to the same scene. Inspect `adb logcat -s TRX:V` for renderer or startup errors. With TRX in the foreground and Caves running, this repeatable check registers an Android virtual gamepad and captures the screen after each input for visual comparison.
 

@@ -6,6 +6,7 @@
 #include <trx/config/registry.h>
 #include <trx/config/section.h>
 #include <trx/config/vars.h>
+#include <trx/game/clock/const.h>
 
 // What an option's bounds cannot say: a setting that takes some values out of a
 // range rather than all of them.
@@ -16,7 +17,7 @@ static void M_SanitizeSpecial(void)
         && g_Config.rendering.aspect_mode != ASPECT_MODE_16_10) {
         CONFIG_SET(g_Config.rendering.aspect_mode, ASPECT_MODE_4_3);
     }
-    if (g_Config.rendering.fps != 30 && g_Config.rendering.fps != 60) {
+    if (g_Config.rendering.fps % LOGIC_FPS != 0) {
         CONFIG_SET(g_Config.rendering.fps, 30);
     }
 }

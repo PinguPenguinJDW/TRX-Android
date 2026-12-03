@@ -329,6 +329,7 @@ typedef struct {
         float wireframe_width;
         bool enable_vsync;
         float anisotropy_filter;
+        float surface_relief;
         SCREENSHOT_FORMAT screenshot_format;
         LIGHTING_CONTRAST lighting_contrast;
         LIGHTING_CURVE lighting_curve;
