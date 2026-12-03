@@ -24,6 +24,7 @@ GAME_PACKS = {
     "tr1": "12b24e43affe2d0bf0b22d4af8012f6221cadc800ad778977bc3d886c109cc00",
     "tr2": "b2218b185459ccba8d64a09588ed406000441ad2745435750bbff4a4f7bb19d0",
     "tr3": "f004bc1aad160ef7893c7a71e33f7f82a007195351411d94b129de4a6ef63f0c",
+    "tr4": "3710606ec686a2992816ffcb91ffe1fda193ef4d002495939577ef25de457578",
 }
 MIN_SDK = "24"
 TARGET_SDK = "34"
@@ -87,11 +88,14 @@ def create_asset_bundle(workspace):
     tracked = [Path(name) for name in files.decode("utf-8").split("\0") if name]
     assets = {source.relative_to(SHIP).as_posix(): (ROOT / source).read_bytes() for source in tracked}
     for game, expected_hash in GAME_PACKS.items():
+        image_dir = PurePosixPath("games", game, "images")
+        image_dirs = [image_dir, image_dir / "og"] if game == "tr4" else [image_dir]
         with ZipFile(get_game_archive(workspace, game, expected_hash)) as pack:
             for name in pack.namelist():
                 path = PurePosixPath(name)
-                is_picture = path.parent == PurePosixPath("games", game, "images") and path.suffix == ".webp"
-                if name not in assets and (is_picture or name == "games/tr2/music/57.mp3"):
+                is_picture = path.parent in image_dirs and path.suffix == ".webp"
+                is_tr2_bonus_track = game == "tr2" and name == "games/tr2/music/57.mp3"
+                if name not in assets and (is_picture or is_tr2_bonus_track):
                     assets[name] = pack.read(name)
 
     overlay = ANDROID / "assets"

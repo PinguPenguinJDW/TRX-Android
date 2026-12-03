@@ -7,7 +7,8 @@ import java.io.File;
 enum TrxGame {
     TR1("tr1", "Tomb Raider I", "1996", "phd", "title.webp"),
     TR2("tr2", "Tomb Raider II", "1997", "tr2", "title_eu.webp"),
-    TR3("tr3", "Tomb Raider III", "1998", "tr2", "title_eu.webp");
+    TR3("tr3", "Tomb Raider III", "1998", "tr2", "title_eu.webp"),
+    TR4("tr4", "Tomb Raider IV", "1999", "tr4", "logo.webp");
 
     static final String EXTRA = "game";
 
